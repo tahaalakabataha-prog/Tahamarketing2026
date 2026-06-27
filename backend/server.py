@@ -5,13 +5,14 @@ from fastapi import FastAPI
 from core_intelligence.engine import CoreIntelligenceEngine
 from core_intelligence.models import IntelligenceRequest, IntelligenceResponse
 from orchestrator.orchestrator import MarketingOrchestrator
-from services.customer_intelligence_service import CustomerAnalyzeRequest, CustomerAnalyzeResponse, CustomerIntelligenceService
+from services.customer_intelligence_service import CustomerAnalyzeRequest, CustomerAnalyzeResponse
+from workflows.customer_acquisition_workflow import CustomerAcquisitionWorkflow
 
 
 app = FastAPI(title="Taha Marketing Brain Core Intelligence API")
 engine = CoreIntelligenceEngine(Path(__file__).resolve().parent.parent)
-customer_service = CustomerIntelligenceService(engine)
 marketing_orchestrator = MarketingOrchestrator(engine)
+customer_acquisition_workflow = CustomerAcquisitionWorkflow(marketing_orchestrator)
 
 
 @app.get("/api/health")
@@ -31,9 +32,4 @@ def query_core_intelligence(payload: IntelligenceRequest) -> IntelligenceRespons
 
 @app.post("/api/customer/analyze", response_model=CustomerAnalyzeResponse)
 def analyze_customer(payload: CustomerAnalyzeRequest) -> CustomerAnalyzeResponse:
-    orchestrated_result = marketing_orchestrator.execute_primary(
-        api_path="/api/customer/analyze",
-        operation="customer.analyze",
-        payload=payload.model_dump(),
-    )
-    return CustomerAnalyzeResponse(**orchestrated_result)
+    return customer_acquisition_workflow.run(payload)
