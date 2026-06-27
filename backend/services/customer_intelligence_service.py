@@ -1,10 +1,9 @@
 import re
 from functools import lru_cache
-from typing import Dict, List, Tuple
+from typing import Any, Dict, List, Tuple
 
 from pydantic import BaseModel, Field
 
-from core_intelligence.models import IntelligenceRequest, IntelligenceResponse
 from services.base_intelligence_service import BaseIntelligenceService, ServiceConfiguration, ServiceMetadata
 
 
@@ -75,6 +74,14 @@ class CustomerAnalyzeResponse(BaseModel):
 
 
 class CustomerIntelligenceService(BaseIntelligenceService):
+    plugin_key = "customer"
+    supported_operations = {"customer.analyze": "analyze_customer"}
+    api_paths = ["/api/customer/analyze"]
+    routing_keywords = ["عميل", "عملاء", "قطاع", "احتياج", "مبيعات"]
+    request_model = CustomerAnalyzeRequest
+    response_model = CustomerAnalyzeResponse
+    execution_order = 100
+
     def __init__(self, core_engine):
         super().__init__(
             core_engine=core_engine,
@@ -91,9 +98,31 @@ class CustomerIntelligenceService(BaseIntelligenceService):
         )
 
     def analyze_customer(self, payload: CustomerAnalyzeRequest) -> CustomerAnalyzeResponse:
-        return self.execute_service_operation("analyze_customer", lambda: self._analyze_customer(payload))
+        return self.execute_service_operation("analyze_customer", lambda: self._build_customer_bundle(payload)["response"])
 
-    def _analyze_customer(self, payload: CustomerAnalyzeRequest) -> CustomerAnalyzeResponse:
+    def execute_from_context(self, context: Any) -> Dict[str, Any]:
+        payload = self._coerce_request_payload(context.payload)
+        bundle = self.execute_service_operation("analyze_customer", lambda: self._build_customer_bundle(payload))
+        response_payload = bundle["response"].model_dump() if hasattr(bundle["response"], "model_dump") else bundle["response"].dict()
+        return {
+            "service_key": self.plugin_key,
+            "result": response_payload,
+            "shared_context": {
+                "shared_knowledge": bundle["shared_knowledge"],
+                "selected_engines": response_payload.get("selected_engines", []),
+                "selected_knowledge_files": response_payload.get("selected_knowledge_files", []),
+                "confidence_scores": {self.plugin_key: response_payload.get("confidence_score", 0.0)},
+            },
+            "service_metadata": {
+                "service_name": self.metadata.service_name,
+                "domain": self.metadata.domain,
+                "description": self.metadata.description,
+                "version": self.metadata.version,
+                "execution_order": self.execution_order,
+            },
+        }
+
+    def _build_customer_bundle(self, payload: CustomerAnalyzeRequest) -> Dict[str, Any]:
         objective = (
             "تحليل عميل وتحديد الشريحة والاحتياجات والمشكلات والخدمات المناسبة "
             "وفرص البيع الإضافي والخطوة البيعية التالية "
@@ -171,8 +200,11 @@ class CustomerIntelligenceService(BaseIntelligenceService):
                 "customer_action_plan": customer_action_plan,
             },
         )
-        standardized_result.pop("_shared_knowledge", None)
-        return CustomerAnalyzeResponse(**standardized_result)
+        shared_knowledge = standardized_result.pop("_shared_knowledge", [])
+        return {
+            "response": CustomerAnalyzeResponse(**standardized_result),
+            "shared_knowledge": shared_knowledge,
+        }
 
     @lru_cache(maxsize=1)
     def _load_customer_segments(self) -> Dict[str, Dict[str, List[str]]]:

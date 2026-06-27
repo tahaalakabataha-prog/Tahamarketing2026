@@ -1,7 +1,7 @@
 import logging
 import re
 from dataclasses import dataclass, field
-from typing import Any, Callable, Dict, List, Tuple
+from typing import Any, Callable, ClassVar, Dict, List, Tuple
 
 from core_intelligence.engine import CoreIntelligenceEngine
 from core_intelligence.models import IntelligenceRequest, IntelligenceResponse
@@ -25,6 +25,21 @@ class ServiceConfiguration:
 
 
 class BaseIntelligenceService:
+    plugin_key: ClassVar[str | None] = None
+    supported_operations: ClassVar[Dict[str, str]] = {}
+    api_paths: ClassVar[List[str]] = []
+    routing_keywords: ClassVar[List[str]] = []
+    request_model: ClassVar[Any] = None
+    response_model: ClassVar[Any] = None
+    execution_order: ClassVar[int] = 100
+    _plugin_registry: ClassVar[Dict[str, type]] = {}
+
+    def __init_subclass__(cls, **kwargs: Any):
+        super().__init_subclass__(**kwargs)
+        plugin_key = getattr(cls, "plugin_key", None)
+        if plugin_key:
+            BaseIntelligenceService._plugin_registry[plugin_key] = cls
+
     def __init__(
         self,
         core_engine: CoreIntelligenceEngine,
@@ -36,6 +51,19 @@ class BaseIntelligenceService:
         self.metadata = metadata
         self.config = config
         self.logger = logging.getLogger(f"services.{metadata.service_name}")
+
+    @classmethod
+    def registered_plugins(cls) -> Dict[str, type]:
+        return dict(cls._plugin_registry)
+
+    @classmethod
+    def plugin_definition(cls) -> Dict[str, Any]:
+        return {
+            "plugin_key": cls.plugin_key,
+            "supported_operations": list(cls.supported_operations.keys()),
+            "api_paths": list(cls.api_paths),
+            "execution_order": cls.execution_order,
+        }
 
     def execute_service_operation(self, operation_name: str, handler: Callable[[], Any]) -> Any:
         self.logger.info(
@@ -67,6 +95,39 @@ class BaseIntelligenceService:
                 },
             )
             raise
+
+    def can_handle(self, context: Any) -> bool:
+        if context.operation in self.supported_operations:
+            return True
+        if context.api_path in self.api_paths:
+            return True
+
+        searchable_text = self.normalize_arabic(
+            f"{context.operation} {context.api_path} {' '.join(str(value) for value in context.payload.values())}"
+        )
+        return any(self.normalize_arabic(keyword) in searchable_text for keyword in self.routing_keywords)
+
+    def execute_from_context(self, context: Any) -> Dict[str, Any]:
+        handler_name = self.supported_operations.get(context.operation)
+        if not handler_name:
+            raise ValueError(f"Unsupported operation '{context.operation}' for service '{self.metadata.service_name}'")
+
+        handler = getattr(self, handler_name)
+        payload = self._coerce_request_payload(context.payload)
+        result = self.execute_service_operation(handler_name, lambda: handler(payload))
+        normalized_result = self._coerce_result_payload(result)
+        return {
+            "service_key": self.plugin_key or self.metadata.service_name,
+            "result": normalized_result,
+            "shared_context": self.extract_shared_context(normalized_result),
+            "service_metadata": {
+                "service_name": self.metadata.service_name,
+                "domain": self.metadata.domain,
+                "description": self.metadata.description,
+                "version": self.metadata.version,
+                "execution_order": self.execution_order,
+            },
+        }
 
     def build_context(self, **kwargs: Any) -> Dict[str, Any]:
         context: Dict[str, Any] = {}
@@ -121,6 +182,32 @@ class BaseIntelligenceService:
         if self.config.include_shared_knowledge:
             result["_shared_knowledge"] = self.get_shared_knowledge(intelligence_response)
         return result
+
+    def extract_shared_context(self, normalized_result: Dict[str, Any]) -> Dict[str, Any]:
+        shared_context: Dict[str, Any] = {}
+        if "_shared_knowledge" in normalized_result:
+            shared_context["shared_knowledge"] = normalized_result["_shared_knowledge"]
+        if "selected_engines" in normalized_result:
+            shared_context["selected_engines"] = normalized_result["selected_engines"]
+        if "selected_knowledge_files" in normalized_result:
+            shared_context["selected_knowledge_files"] = normalized_result["selected_knowledge_files"]
+        return shared_context
+
+    def _coerce_request_payload(self, payload: Any) -> Any:
+        if self.request_model is None or isinstance(payload, self.request_model):
+            return payload
+        if hasattr(self.request_model, "model_validate"):
+            return self.request_model.model_validate(payload)
+        return self.request_model(**payload)
+
+    def _coerce_result_payload(self, result: Any) -> Dict[str, Any]:
+        if hasattr(result, "model_dump"):
+            return result.model_dump()
+        if isinstance(result, dict):
+            return result
+        if hasattr(result, "dict"):
+            return result.dict()
+        raise TypeError(f"Unsupported result type for service '{self.metadata.service_name}'")
 
     def extract_numbered_sections(self, relative_path: str) -> List[Tuple[str, str]]:
         text = self.knowledge_service.read_text(relative_path)
