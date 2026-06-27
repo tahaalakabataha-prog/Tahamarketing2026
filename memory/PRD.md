@@ -1,0 +1,37 @@
+# PRD
+
+## Original Problem Statement
+قم ببناء النواة الأساسية للنظام (Core Intelligence Engine) التي ستربط جميع ملفات المعرفة الحالية معًا، باستخدام ملفات المعرفة الموجودة فقط كمصدر للحقيقة، وإنشاء طبقة Services ومحرك موحد يعمل كأساس لجميع المحركات الحالية والمستقبلية، مع التركيز على Backend فقط.
+
+## Architecture Decisions
+- اعتماد مجلد /app/knowledge كمصدر الحقيقة الوحيد.
+- فصل النظام إلى: KnowledgeService لقراءة المعرفة، EngineRegistry لتعريف المحركات وربط تبعياتها، IntelligenceRouter لتحديد الملفات والمحركات المطلوبة، CoreIntelligenceEngine لتجميع النتيجة النهائية.
+- بناء API بسيطة للاستعلام عن النواة واستعراض الكتالوج.
+- تصميم قابل للتوسع عبر التسجيل الآلي للمحركات من ملفات knowledge/brains و knowledge/engines.
+
+## Implemented
+- إنشاء طبقة قراءة واستخراج وبحث داخل ملفات المعرفة markdown.
+- إنشاء سجل موحد للمحركات الحالية: company, customer, market, sales, content, video، إضافة إلى المحركات المكتشفة من ملفات المعرفة.
+- إنشاء Router يختار المحركات والملفات بناءً على الطلب والكلمات الدلالية والتبعيات.
+- إنشاء Core Intelligence Engine يعيد Bundles منظمة لكل محرك مع المقاطع المعرفية المطابقة.
+- إنشاء API endpoints: /api/health و /api/core-intelligence/catalog و /api/core-intelligence/query.
+
+## Prioritized Backlog
+### P0
+- ربط Executive و Production في منطق التوجيه الدلالي بصورة أغنى.
+- إضافة محلل استعلامات أكثر دقة للطلبات المركبة.
+- توحيد مخرجات كل محرك في صيغ أعمال قابلة للاستهلاك من الخدمات القادمة.
+
+### P1
+- إضافة طبقة use-cases متخصصة (content planning, offer building, customer profiling).
+- إضافة caching وفهرسة أدق للمقاطع.
+- إضافة اختبارات وحدة للنواة.
+
+### P2
+- إضافة LLM orchestration لاحقًا فوق نفس النواة دون المساس بمصدر الحقيقة.
+- إضافة تقييم ثقة للمخرجات وتتبع مصدر كل توصية.
+
+## Next Tasks
+- بناء خدمات تطبيقية فوق النواة: Customer Intelligence Service, Market Intelligence Service, Content Planning Service.
+- إضافة endpoints متخصصة تستخدم نفس Core Intelligence Engine بدل منطق منفصل.
+- تجهيز طبقة orchestration للمراحل اللاحقة في النظام.
