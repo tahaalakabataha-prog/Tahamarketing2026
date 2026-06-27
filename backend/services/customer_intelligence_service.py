@@ -4,8 +4,8 @@ from typing import Dict, List, Tuple
 
 from pydantic import BaseModel, Field
 
-from core_intelligence.engine import CoreIntelligenceEngine
 from core_intelligence.models import IntelligenceRequest, IntelligenceResponse
+from services.base_intelligence_service import BaseIntelligenceService, ServiceConfiguration, ServiceMetadata
 
 
 SECTOR_ALIASES = {
@@ -74,24 +74,52 @@ class CustomerAnalyzeResponse(BaseModel):
     selected_knowledge_files: List[str]
 
 
-class CustomerIntelligenceService:
-    def __init__(self, core_engine: CoreIntelligenceEngine):
-        self.core_engine = core_engine
-        self.knowledge_service = core_engine.knowledge_service
+class CustomerIntelligenceService(BaseIntelligenceService):
+    def __init__(self, core_engine):
+        super().__init__(
+            core_engine=core_engine,
+            metadata=ServiceMetadata(
+                service_name="customer_intelligence",
+                domain="customer",
+                description="Customer analysis, recommendation, opportunity mapping, and action planning.",
+            ),
+            config=ServiceConfiguration(
+                requested_engines=["customer", "sales", "market", "company", "offer"],
+                max_sections=14,
+                include_shared_knowledge=True,
+            ),
+        )
 
     def analyze_customer(self, payload: CustomerAnalyzeRequest) -> CustomerAnalyzeResponse:
-        intelligence_response = self._query_core_engine(payload)
+        return self.execute_service_operation("analyze_customer", lambda: self._analyze_customer(payload))
+
+    def _analyze_customer(self, payload: CustomerAnalyzeRequest) -> CustomerAnalyzeResponse:
+        objective = (
+            "تحليل عميل وتحديد الشريحة والاحتياجات والمشكلات والخدمات المناسبة "
+            "وفرص البيع الإضافي والخطوة البيعية التالية "
+            f"لعميل قطاعه {payload.sector} وحجم نشاطه {payload.business_size}."
+        )
+        intelligence_response = self.execute_query(
+            objective=objective,
+            context=self.build_context(
+                customer_description=payload.customer_description,
+                sector=payload.sector,
+                business_size=payload.business_size,
+                needs=payload.needs,
+            ),
+        )
         sector_name, sector_profile = self._resolve_sector_profile(payload.sector)
         service_profiles = self._load_service_profiles()
         offer_engine_data = self._load_offer_engine_data()
+        shared_knowledge = self.get_shared_knowledge(intelligence_response)
 
-        pain_points = self._analyze_customer_pain_points(payload, sector_profile, intelligence_response)
+        pain_points = self._analyze_customer_pain_points(payload, sector_profile, shared_knowledge)
         recommendations = self._recommend_services(
             payload=payload,
             sector_name=sector_name,
             sector_profile=sector_profile,
             service_profiles=service_profiles,
-            intelligence_response=intelligence_response,
+            shared_knowledge=shared_knowledge,
         )
         recommended_services = [item["service_name"] for item in recommendations[:5]]
         cross_sell = self._build_cross_sell(recommendations, service_profiles, sector_name)
@@ -100,7 +128,7 @@ class CustomerIntelligenceService:
         confidence_score = self._calculate_confidence_score(
             payload=payload,
             sector_profile=sector_profile,
-            intelligence_response=intelligence_response,
+            shared_knowledge=shared_knowledge,
             recommended_services=recommended_services,
         )
         opportunity_analysis = self._build_opportunity_analysis(
@@ -127,74 +155,56 @@ class CustomerIntelligenceService:
             risk_level=risk_level,
         )
 
-        return CustomerAnalyzeResponse(
-            customer_segment=sector_name,
-            pain_points=pain_points,
-            recommended_services=recommended_services,
-            cross_sell=cross_sell,
-            upsell=upsell,
-            risk_level=risk_level,
-            confidence_score=confidence_score,
-            opportunity_analysis=[OpportunityItem(**item) for item in opportunity_analysis],
-            recommendation_engine=[RecommendationItem(**item) for item in recommendations[:5]],
-            customer_profile=CustomerProfile(**customer_profile),
-            customer_action_plan=customer_action_plan,
-            core_intelligence_request_id=intelligence_response.request_id,
-            selected_engines=intelligence_response.routing.selected_engines,
-            selected_knowledge_files=intelligence_response.routing.selected_knowledge_files,
+        standardized_result = self.build_standard_result(
+            intelligence_response=intelligence_response,
+            payload={
+                "customer_segment": sector_name,
+                "pain_points": pain_points,
+                "recommended_services": recommended_services,
+                "cross_sell": cross_sell,
+                "upsell": upsell,
+                "risk_level": risk_level,
+                "confidence_score": confidence_score,
+                "opportunity_analysis": [OpportunityItem(**item) for item in opportunity_analysis],
+                "recommendation_engine": [RecommendationItem(**item) for item in recommendations[:5]],
+                "customer_profile": CustomerProfile(**customer_profile),
+                "customer_action_plan": customer_action_plan,
+            },
         )
-
-    def _query_core_engine(self, payload: CustomerAnalyzeRequest) -> IntelligenceResponse:
-        objective = (
-            "تحليل عميل وتحديد الشريحة والاحتياجات والمشكلات والخدمات المناسبة "
-            "وفرص البيع الإضافي والخطوة البيعية التالية "
-            f"لعميل قطاعه {payload.sector} وحجم نشاطه {payload.business_size}."
-        )
-        context = {
-            "customer_description": payload.customer_description,
-            "sector": payload.sector,
-            "business_size": payload.business_size,
-            "needs": ", ".join(payload.needs),
-        }
-        request = IntelligenceRequest(
-            objective=objective,
-            requested_engines=["customer", "sales", "market", "company", "offer"],
-            context=context,
-            max_sections=14,
-        )
-        return self.core_engine.handle(request)
+        standardized_result.pop("_shared_knowledge", None)
+        return CustomerAnalyzeResponse(**standardized_result)
 
     @lru_cache(maxsize=1)
     def _load_customer_segments(self) -> Dict[str, Dict[str, List[str]]]:
-        sections = self._extract_numbered_sections("knowledge/market/target-customers.md")
+        sections = self.extract_numbered_sections("knowledge/market/target-customers.md")
         profiles: Dict[str, Dict[str, List[str]]] = {}
         for title, body in sections:
-            clean_title = self._clean_numbered_title(title)
+            clean_title = self.clean_numbered_title(title)
             if clean_title not in SECTOR_ALIASES:
                 continue
             profiles[clean_title] = {
-                "needs": self._extract_bullets_after_heading(body, "الاحتياجات"),
-                "pain_points": self._extract_bullets_after_heading(body, "المشكلات"),
-                "motivations": self._extract_bullets_after_heading(body, "الدوافع"),
-                "recommended_services": self._extract_bullets_after_heading(body, "الخدمات المناسبة"),
+                "needs": self.extract_bullets_after_heading(body, "الاحتياجات"),
+                "pain_points": self.extract_bullets_after_heading(body, "المشكلات"),
+                "motivations": self.extract_bullets_after_heading(body, "الدوافع"),
+                "recommended_services": self.extract_bullets_after_heading(body, "الخدمات المناسبة"),
             }
         return profiles
 
     @lru_cache(maxsize=1)
     def _load_service_profiles(self) -> Dict[str, Dict[str, List[str] | str]]:
-        sections = self._extract_numbered_sections("knowledge/services/services-catalog.md")
+        sections = self.extract_numbered_sections("knowledge/services/services-catalog.md")
         profiles: Dict[str, Dict[str, List[str] | str]] = {}
         for title, body in sections:
-            service_name = self._clean_numbered_title(title)
+            service_name = self.clean_numbered_title(title)
             profiles[service_name] = {
-                "description": self._extract_text_after_heading(body, "الوصف"),
-                "target_customers": self._extract_bullets_after_heading(body, "العملاء المستهدفون"),
-                "problems": self._extract_bullets_after_heading(body, "المشكلات التي نحلها"),
-                "deliverables": self._extract_bullets_after_heading(body, "المخرجات"),
-                "cross_sell": self._extract_bullets_after_heading(body, "فرص البيع الإضافي"),
-                "services_included": self._extract_bullets_after_heading(body, "الخدمات المشمولة"),
-                "products": self._extract_bullets_after_heading(body, "المنتجات"),
-                "uses": self._extract_bullets_after_heading(body, "الاستخدامات"),
+                "description": self.extract_text_after_heading(body, "الوصف"),
+                "target_customers": self.extract_bullets_after_heading(body, "العملاء المستهدفون"),
+                "problems": self.extract_bullets_after_heading(body, "المشكلات التي نحلها"),
+                "deliverables": self.extract_bullets_after_heading(body, "المخرجات"),
+                "cross_sell": self.extract_bullets_after_heading(body, "فرص البيع الإضافي"),
+                "services_included": self.extract_bullets_after_heading(body, "الخدمات المشمولة"),
+                "products": self.extract_bullets_after_heading(body, "المنتجات"),
+                "uses": self.extract_bullets_after_heading(body, "الاستخدامات"),
                 "body": body,
             }
         return profiles
@@ -204,17 +214,17 @@ class CustomerIntelligenceService:
         text = self.knowledge_service.read_text("knowledge/engines/offer-engine.md")
         mappings: Dict[str, List[str]] = {"upsell": [], "cross_sell": []}
         mappings["upsell"] = re.findall(r"⬅\s*([^\n]+)", text)
-        cross_sell_block = self._extract_text_after_heading(text, "أمثلة")
+        cross_sell_block = self.extract_text_after_heading(text, "أمثلة")
         if cross_sell_block:
             mappings["cross_sell"] = [line.strip("- ").strip() for line in cross_sell_block.splitlines() if line.strip().startswith("-")]
         return mappings
 
     def _resolve_sector_profile(self, sector_input: str) -> Tuple[str, Dict[str, List[str]]]:
         profiles = self._load_customer_segments()
-        normalized_input = self._normalize_arabic(sector_input)
+        normalized_input = self.normalize_arabic(sector_input)
         for sector_name, aliases in SECTOR_ALIASES.items():
             values = [sector_name, *aliases]
-            if any(self._normalize_arabic(value) in normalized_input or normalized_input in self._normalize_arabic(value) for value in values):
+            if any(self.normalize_arabic(value) in normalized_input or normalized_input in self.normalize_arabic(value) for value in values):
                 return sector_name, profiles.get(sector_name, {})
         return sector_input.strip(), {}
 
@@ -222,10 +232,10 @@ class CustomerIntelligenceService:
         self,
         payload: CustomerAnalyzeRequest,
         sector_profile: Dict[str, List[str]],
-        intelligence_response: IntelligenceResponse,
+        shared_knowledge: List[Dict[str, str]],
     ) -> List[str]:
         pain_points = list(sector_profile.get("pain_points", []))
-        combined_text = self._normalize_arabic(f"{payload.customer_description} {' '.join(payload.needs)}")
+        combined_text = self.normalize_arabic(f"{payload.customer_description} {' '.join(payload.needs)}")
         keyword_map = {
             "تأخر": "تأخر التنفيذ والالتزام بالمواعيد.",
             "سرعة": "الحاجة إلى تنفيذ سريع دون التضحية بالجودة.",
@@ -241,9 +251,9 @@ class CustomerIntelligenceService:
                 pain_points.append(sentence)
 
         if not pain_points:
-            for match in intelligence_response.shared_matches[:3]:
-                if match.excerpt not in pain_points:
-                    pain_points.append(match.excerpt)
+            for match in shared_knowledge[:3]:
+                if match["excerpt"] not in pain_points:
+                    pain_points.append(match["excerpt"])
 
         return pain_points[:6]
 
@@ -253,15 +263,15 @@ class CustomerIntelligenceService:
         sector_name: str,
         sector_profile: Dict[str, List[str]],
         service_profiles: Dict[str, Dict[str, List[str] | str]],
-        intelligence_response: IntelligenceResponse,
+        shared_knowledge: List[Dict[str, str]],
     ) -> List[Dict[str, str]]:
-        query_tokens = self._tokenize(f"{payload.customer_description} {payload.business_size} {' '.join(payload.needs)} {sector_name}")
-        evidence_text = self._normalize_arabic(" ".join(match.excerpt for match in intelligence_response.shared_matches))
+        query_tokens = self.tokenize(f"{payload.customer_description} {payload.business_size} {' '.join(payload.needs)} {sector_name}")
+        evidence_text = self.normalize_arabic(" ".join(match["excerpt"] for match in shared_knowledge))
         preferred_services = set(sector_profile.get("recommended_services", []))
         recommendations = []
 
         for service_name, profile in service_profiles.items():
-            body = self._normalize_arabic(str(profile.get("body", "")))
+            body = self.normalize_arabic(str(profile.get("body", "")))
             score = 0
             reasons = []
 
@@ -278,12 +288,12 @@ class CustomerIntelligenceService:
                     score += 2
 
             for need in payload.needs:
-                normalized_need = self._normalize_arabic(need)
+                normalized_need = self.normalize_arabic(need)
                 if normalized_need and normalized_need in body:
                     score += 3
                     reasons.append(f"تتوافق مع الاحتياج: {need}")
 
-            if self._normalize_arabic(service_name) in evidence_text:
+            if self.normalize_arabic(service_name) in evidence_text:
                 score += 3
                 reasons.append("ظهرت الخدمة ضمن الأدلة المسترجعة من النواة")
 
@@ -358,7 +368,7 @@ class CustomerIntelligenceService:
         recommended_services: List[str],
     ) -> str:
         score = 0
-        description_text = self._normalize_arabic(payload.customer_description)
+        description_text = self.normalize_arabic(payload.customer_description)
         if sector_name == payload.sector.strip() and sector_name not in SECTOR_ALIASES:
             score += 2
         if not payload.needs:
@@ -386,17 +396,21 @@ class CustomerIntelligenceService:
         self,
         payload: CustomerAnalyzeRequest,
         sector_profile: Dict[str, List[str]],
-        intelligence_response: IntelligenceResponse,
+        shared_knowledge: List[Dict[str, str]],
         recommended_services: List[str],
     ) -> float:
-        score = 30 if sector_profile else 10
-        needs_text = self._normalize_arabic(" ".join(payload.needs))
-        sector_needs = [self._normalize_arabic(item) for item in sector_profile.get("needs", [])]
+        base_score = 30 if sector_profile else 10
+        needs_text = self.normalize_arabic(" ".join(payload.needs))
+        sector_needs = [self.normalize_arabic(item) for item in sector_profile.get("needs", [])]
         matched_needs = sum(1 for need in sector_needs if need and need in needs_text)
-        score += min(25, matched_needs * 8)
-        score += min(25, len(recommended_services) * 5)
-        score += min(20, len(intelligence_response.shared_matches) * 2)
-        return round(min(100.0, float(score)), 2)
+        return self.calculate_confidence_score(
+            base_score=base_score,
+            signals=[
+                min(25, matched_needs * 8),
+                min(25, len(recommended_services) * 5),
+                min(20, len(shared_knowledge) * 2),
+            ],
+        )
 
     def _build_opportunity_analysis(
         self,
@@ -510,54 +524,6 @@ class CustomerIntelligenceService:
         else:
             plan.append("الخطوة التالية المقترحة: إعداد عرض مخصص بمدة تنفيذ واضحة وخيار أساسي وخيار احترافي.")
         return plan[:5]
-
-    def _extract_numbered_sections(self, relative_path: str) -> List[Tuple[str, str]]:
-        text = self.knowledge_service.read_text(relative_path)
-        pattern = re.compile(r"^\s*(\d+\.\s+.+)$", re.MULTILINE)
-        matches = list(pattern.finditer(text))
-        sections: List[Tuple[str, str]] = []
-        for index, match in enumerate(matches):
-            start = match.end()
-            end = matches[index + 1].start() if index + 1 < len(matches) else len(text)
-            title = match.group(1).strip()
-            body = text[start:end].strip()
-            sections.append((title, body))
-        return sections
-
-    def _extract_bullets_after_heading(self, text: str, heading: str) -> List[str]:
-        pattern = re.compile(rf"{re.escape(heading)}\s*(.*?)(?:\n---\n|\Z)", re.DOTALL)
-        match = pattern.search(text)
-        if not match:
-            return []
-        block = match.group(1)
-        bullets = []
-        for line in block.splitlines():
-            clean = line.strip()
-            if clean.startswith("-"):
-                bullets.append(clean.lstrip("- ").strip().rstrip("."))
-        return bullets
-
-    def _extract_text_after_heading(self, text: str, heading: str) -> str:
-        pattern = re.compile(rf"{re.escape(heading)}\s*(.*?)(?:\n---\n|\Z)", re.DOTALL)
-        match = pattern.search(text)
-        if not match:
-            return ""
-        lines = [line.strip() for line in match.group(1).splitlines() if line.strip() and line.strip() != "---"]
-        return " ".join(lines)
-
-    def _clean_numbered_title(self, title: str) -> str:
-        return re.sub(r"^\s*\d+\.\s*", "", title).strip()
-
-    def _normalize_arabic(self, text: str) -> str:
-        normalized = text.lower().strip()
-        normalized = normalized.replace("أ", "ا").replace("إ", "ا").replace("آ", "ا")
-        normalized = normalized.replace("ة", "ه").replace("ى", "ي")
-        normalized = re.sub(r"[^\w\u0600-\u06FF\s]", " ", normalized)
-        normalized = re.sub(r"\s+", " ", normalized)
-        return normalized.strip()
-
-    def _tokenize(self, text: str) -> List[str]:
-        return list(dict.fromkeys(re.findall(r"[\w\u0600-\u06FF]{2,}", self._normalize_arabic(text))))
 
     def _priority_from_score(self, score: int) -> str:
         if score >= 14:
