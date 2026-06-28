@@ -63,3 +63,10 @@
 - MarketingOrchestrator now builds an execution plan from capabilities before dispatching services.
 - Planning now depends on capability registry + dependencies rather than API path names as the primary execution model.
 - This enables future capabilities (sales/content/video/etc.) to be added by registration instead of orchestrator rewrites.
+
+
+## Update: Business Process Engine
+- Added business_process layer with registry, builder, executor, context, and process models.
+- Task Intelligence can now select a business process when an execution plan requires multiple capabilities.
+- MarketingOrchestrator now executes ordered business processes capability-by-capability and stores process state in shared context.
+- New processes can be added by registry registration without changing the orchestrator engine.

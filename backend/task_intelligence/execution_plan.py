@@ -23,6 +23,7 @@ class ExecutionPlanStep(BaseModel):
 class ExecutionPlan(BaseModel):
     task_type: str
     primary_intent: str
+    process_id: str | None = None
     required_capabilities: List[str] = Field(default_factory=list)
     steps: List[ExecutionPlanStep] = Field(default_factory=list)
     detected_entities: List[TaskEntity] = Field(default_factory=list)

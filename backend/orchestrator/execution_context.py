@@ -2,6 +2,7 @@ from dataclasses import dataclass, field
 from typing import Any, Dict, List
 from uuid import uuid4
 
+from business_process.process_context import ProcessContext
 from task_intelligence.execution_plan import ExecutionPlan
 
 
@@ -11,6 +12,7 @@ class ExecutionContext:
     operation: str
     payload: Dict[str, Any]
     execution_plan: ExecutionPlan | None = None
+    process_context: ProcessContext | None = None
     context_id: str = field(default_factory=lambda: str(uuid4()))
     selected_services: List[str] = field(default_factory=list)
     executed_services: List[str] = field(default_factory=list)
