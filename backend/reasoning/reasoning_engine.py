@@ -1,5 +1,6 @@
 from typing import Any, Dict, List
 
+from ai.ai_gateway import AIGateway
 from .confidence_engine import ConfidenceEngine
 from .inference_engine import InferenceEngine
 from .reasoning_models import EvidenceItem, ReasoningResult
@@ -7,10 +8,11 @@ from .recommendation_engine import RecommendationEngine
 
 
 class ReasoningEngine:
-    def __init__(self):
+    def __init__(self, ai_gateway: AIGateway | None = None):
         self.inference_engine = InferenceEngine()
         self.recommendation_engine = RecommendationEngine()
         self.confidence_engine = ConfidenceEngine()
+        self.ai_gateway = ai_gateway or AIGateway()
 
     def reason_over_candidates(
         self,
