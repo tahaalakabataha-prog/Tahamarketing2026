@@ -1,0 +1,132 @@
+{
+  "theme": "dark",
+  "archetype": "Archetype 4: Swiss & High-Contrast (Dark Mode Variant)",
+  "vibe": "Professional, Authoritative, High-Fidelity AI Platform. Not a generic ERP.",
+  "typography": {
+    "instructions": "Use Outfit for all headings to provide a modern, technical feel. Use Figtree for body text for exceptional readability at small sizes.",
+    "fonts": {
+      "headings": "Outfit, sans-serif",
+      "body": "Figtree, sans-serif",
+      "mono": "JetBrains Mono, monospace"
+    },
+    "scale": {
+      "h1": "text-4xl sm:text-5xl font-bold tracking-tighter text-zinc-50",
+      "h2": "text-2xl sm:text-3xl font-semibold tracking-tight text-zinc-50",
+      "h3": "text-xl sm:text-2xl font-medium tracking-tight text-zinc-100",
+      "h4": "text-lg font-medium text-zinc-100",
+      "body": "text-sm text-zinc-400 leading-relaxed",
+      "label": "text-[10px] uppercase tracking-[0.2em] font-bold text-zinc-500"
+    }
+  },
+  "colors": {
+    "instructions": "Avoid teal and purple. Rely on ultra-deep matte blacks (#050505) and precise, electric blue accents for a high-end AI feel.",
+    "background": "#050505",
+    "surface": "#0F0F0F",
+    "surfaceHover": "#1A1A1A",
+    "border": "#27272A",
+    "text": {
+      "primary": "#FAFAFA",
+      "secondary": "#A1A1AA",
+      "muted": "#71717A"
+    },
+    "primary": {
+      "DEFAULT": "#0055FF",
+      "hover": "#3377FF",
+      "foreground": "#FFFFFF"
+    },
+    "status": {
+      "success": "#10B981",
+      "warning": "#F59E0B",
+      "error": "#EF4444",
+      "info": "#3B82F6"
+    }
+  },
+  "layout_and_spacing": {
+    "shell": {
+      "sidebar": "w-[260px] fixed h-screen border-r border-zinc-800 bg-[#050505]",
+      "header": "h-[64px] border-b border-zinc-800 bg-[#050505]/80 backdrop-blur-md sticky top-0 z-40",
+      "workspace": "ml-[260px] min-h-screen bg-[#050505] p-6 lg:p-8"
+    },
+    "grid": {
+      "dashboard": "grid grid-cols-1 md:grid-cols-3 lg:grid-cols-4 gap-6",
+      "bento_asymmetry": "Use col-span-2 or row-span-2 for primary widgets to create visual tension."
+    },
+    "radii": {
+      "global": "rounded-sm (4px) to maintain a sharp, technical, and precise aesthetic."
+    }
+  },
+  "components": {
+    "icons": {
+      "library": "lucide-react",
+      "usage": "Use stroke-width 1.5 for a sleek, refined look."
+    },
+    "buttons": {
+      "primary": "bg-[#0055FF] text-white hover:bg-[#3377FF] rounded-sm transition-colors data-testid='btn-primary'",
+      "secondary": "bg-transparent border border-zinc-700 text-zinc-300 hover:text-white hover:border-zinc-500 rounded-sm data-testid='btn-secondary'",
+      "ghost": "bg-transparent text-zinc-400 hover:text-zinc-100 hover:bg-zinc-800/50 rounded-sm data-testid='btn-ghost'"
+    },
+    "cards": {
+      "style": "bg-[#0F0F0F] border border-zinc-800 rounded-sm p-5 hover:border-zinc-700 transition-colors shadow-none",
+      "header": "Flex row, justify-between, items-center mb-4"
+    },
+    "forms": {
+      "inputs": "bg-[#050505] border border-zinc-800 text-zinc-100 rounded-sm focus:border-[#0055FF] focus:ring-1 focus:ring-[#0055FF]",
+      "labels": "text-xs font-medium text-zinc-400 mb-1.5 block"
+    },
+    "tables": {
+      "style": "w-full text-sm text-left",
+      "header": "bg-[#0F0F0F] text-zinc-400 uppercase text-[10px] tracking-wider border-y border-zinc-800",
+      "row": "border-b border-zinc-800/50 hover:bg-[#0F0F0F]/50 transition-colors"
+    },
+    "status_components": {
+      "badge": "px-2 py-0.5 text-xs font-medium rounded-sm border",
+      "variants": {
+        "active": "bg-emerald-500/10 text-emerald-400 border-emerald-500/20",
+        "pending": "bg-amber-500/10 text-amber-400 border-amber-500/20",
+        "error": "bg-red-500/10 text-red-400 border-red-500/20"
+      }
+    }
+  },
+  "navigation_and_routing": {
+    "routes": [
+      { "path": "/", "name": "Dashboard", "icon": "LayoutDashboard" },
+      { "path": "/ai-workspace", "name": "AI Workspace", "icon": "TerminalSquare" },
+      { "path": "/customer-intelligence", "name": "Customer Intelligence", "icon": "Users" },
+      { "path": "/market-intelligence", "name": "Market Intelligence", "icon": "Globe" },
+      { "path": "/recommendations", "name": "Recommendations", "icon": "Lightbulb" },
+      { "path": "/processes", "name": "Business Processes", "icon": "Workflow" },
+      { "path": "/knowledge", "name": "Knowledge", "icon": "Database" },
+      { "path": "/providers", "name": "AI Providers", "icon": "Cpu" },
+      { "path": "/settings", "name": "Settings", "icon": "Settings" }
+    ]
+  },
+  "media": {
+    "image_urls": [
+      {
+        "category": "texture_background",
+        "url": "https://images.unsplash.com/photo-1638184984605-af1f05249a56?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NjA1NzV8MHwxfHNlYXJjaHwzfHxhYnN0cmFjdCUyMGRhcmslMjB0ZWNoJTIwdGV4dHVyZXxlbnwwfHx8fDE3ODI2MTE5MzR8MA&ixlib=rb-4.1.0&q=85",
+        "description": "Abstract dark tech tunnel texture for workspace empty states or hero headers."
+      },
+      {
+        "category": "texture_background",
+        "url": "https://images.pexels.com/photos/18337643/pexels-photo-18337643.jpeg?auto=compress&cs=tinysrgb&dpr=2&h=650&w=940",
+        "description": "Dynamic neon and geometric abstract lines for AI Providers or Settings headers."
+      },
+      {
+        "category": "user_avatar",
+        "url": "https://images.pexels.com/photos/1696981/pexels-photo-1696981.jpeg?auto=compress&cs=tinysrgb&dpr=2&h=650&w=940",
+        "description": "High contrast black and white portrait for the logged-in user profile."
+      }
+    ]
+  },
+  "instructions_to_main_agent": [
+    "Use React + JavaScript (.js/.jsx) with Tailwind CSS.",
+    "Implement the Main App Shell first: Sidebar (left), Header (top sticky), and Workspace (main).",
+    "Include Breadcrumbs and a Notifications Area (bell icon with dropdown) in the Header.",
+    "Build the Pages mapped in 'navigation_and_routing' using React Router.",
+    "Connect pages to existing APIs where possible. If an API does not exist, use structured Mock Data.",
+    "Ensure dark mode is the default and only mode.",
+    "Add 'data-testid' to ALL interactive elements (links, buttons, form inputs).",
+    "Do not add any new business logic to the backend. Focus exclusively on building a robust Frontend Shell."
+  ]
+}
