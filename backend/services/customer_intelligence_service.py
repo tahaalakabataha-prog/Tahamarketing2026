@@ -4,6 +4,7 @@ from typing import Any, Dict, List, Tuple
 
 from pydantic import BaseModel, Field
 
+from reasoning.reasoning_engine import ReasoningEngine
 from services.base_intelligence_service import BaseIntelligenceService, ServiceConfiguration, ServiceMetadata
 
 
@@ -96,6 +97,7 @@ class CustomerIntelligenceService(BaseIntelligenceService):
                 include_shared_knowledge=True,
             ),
         )
+        self.reasoning_engine = ReasoningEngine()
 
     def analyze_customer(self, payload: CustomerAnalyzeRequest) -> CustomerAnalyzeResponse:
         return self.execute_service_operation("analyze_customer", lambda: self._build_customer_bundle(payload)["response"])
@@ -150,16 +152,26 @@ class CustomerIntelligenceService(BaseIntelligenceService):
             service_profiles=service_profiles,
             shared_knowledge=shared_knowledge,
         )
-        recommended_services = [item["service_name"] for item in recommendations[:5]]
-        cross_sell = self._build_cross_sell(recommendations, service_profiles, sector_name)
-        upsell = self._build_upsell(recommended_services, offer_engine_data)
-        risk_level = self._calculate_risk_level(payload, sector_name, pain_points, recommended_services)
-        confidence_score = self._calculate_confidence_score(
+        base_confidence_score = self._calculate_confidence_score(
             payload=payload,
             sector_profile=sector_profile,
             shared_knowledge=shared_knowledge,
-            recommended_services=recommended_services,
+            recommended_services=[item["service_name"] for item in recommendations[:5]],
         )
+        reasoning_result = self.reasoning_engine.reason_over_candidates(
+            candidates=recommendations[:5],
+            service_profiles=service_profiles,
+            shared_knowledge=shared_knowledge,
+            needs=payload.needs,
+            sector_name=sector_name,
+            sector_profile=sector_profile,
+            base_confidence_score=base_confidence_score,
+        )
+        recommended_services = self._build_reasoned_recommended_services(recommendations, reasoning_result)
+        cross_sell = self._build_cross_sell(recommendations, service_profiles, sector_name)
+        upsell = self._build_upsell(recommended_services, offer_engine_data)
+        risk_level = self._calculate_risk_level(payload, sector_name, pain_points, recommended_services)
+        confidence_score = reasoning_result.confidence_score
         opportunity_analysis = self._build_opportunity_analysis(
             payload=payload,
             sector_name=sector_name,
@@ -371,6 +383,22 @@ class CustomerIntelligenceService(BaseIntelligenceService):
             cross_sell.insert(0, sector_package)
 
         return cross_sell[:5]
+
+    def _build_reasoned_recommended_services(self, recommendations: List[Dict[str, str]], reasoning_result) -> List[str]:
+        ordered = []
+        if reasoning_result.proposed_decision:
+            ordered.append(reasoning_result.proposed_decision)
+
+        for alternative in reasoning_result.alternatives:
+            if alternative.label not in ordered:
+                ordered.append(alternative.label)
+
+        for item in recommendations:
+            service_name = item["service_name"]
+            if service_name not in ordered:
+                ordered.append(service_name)
+
+        return ordered[:5]
 
     def _build_upsell(self, recommended_services: List[str], offer_engine_data: Dict[str, List[str]]) -> List[str]:
         upsell: List[str] = []
