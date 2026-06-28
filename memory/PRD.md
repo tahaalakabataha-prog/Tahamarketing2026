@@ -56,3 +56,10 @@
 - Added five recommendation APIs: generate, services, campaign, pricing, next-actions.
 - Recommendation outputs now include services, campaign, pricing strategy, communication style, next actions, priority score, confidence score, evidence, and alternatives.
 - Customer and Market services are now reusable dependency layers for higher-order recommendation capabilities.
+
+
+## Update: Task Intelligence Package
+- Added task_intelligence layer for intent detection, task classification, capability mapping, and execution plan generation.
+- MarketingOrchestrator now builds an execution plan from capabilities before dispatching services.
+- Planning now depends on capability registry + dependencies rather than API path names as the primary execution model.
+- This enables future capabilities (sales/content/video/etc.) to be added by registration instead of orchestrator rewrites.

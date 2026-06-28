@@ -371,7 +371,7 @@ class CustomerIntelligenceService(BaseIntelligenceService):
         for item in recommendations[:4]:
             profile = service_profiles.get(item["service_name"], {})
             for extra in profile.get("cross_sell", []):
-                if extra not in recommended_names and extra not in cross_sell:
+                if extra and extra.strip() and extra not in recommended_names and extra not in cross_sell:
                     cross_sell.append(extra)
 
         sector_package_map = {

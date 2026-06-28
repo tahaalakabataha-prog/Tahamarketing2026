@@ -2,12 +2,15 @@ from dataclasses import dataclass, field
 from typing import Any, Dict, List
 from uuid import uuid4
 
+from task_intelligence.execution_plan import ExecutionPlan
+
 
 @dataclass
 class ExecutionContext:
     api_path: str
     operation: str
     payload: Dict[str, Any]
+    execution_plan: ExecutionPlan | None = None
     context_id: str = field(default_factory=lambda: str(uuid4()))
     selected_services: List[str] = field(default_factory=list)
     executed_services: List[str] = field(default_factory=list)
