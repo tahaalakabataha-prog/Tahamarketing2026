@@ -19,7 +19,9 @@ from core_intelligence.engine import CoreIntelligenceEngine
 from core_intelligence.models import IntelligenceRequest, IntelligenceResponse
 from orchestrator.orchestrator import MarketingOrchestrator
 from services.customer_intelligence_service import CustomerAnalyzeRequest, CustomerAnalyzeResponse
+from services.market_intelligence_service import MarketAnalyzeRequest, MarketAnalysisResponse
 from workflows.customer_acquisition_workflow import CustomerAcquisitionWorkflow
+from workflows.market_analysis_workflow import MarketAnalysisWorkflow
 
 
 app = FastAPI(title="Taha Marketing Brain Core Intelligence API")
@@ -28,6 +30,11 @@ provider_manager = ProviderManager()
 ai_gateway = AIGateway(provider_manager=provider_manager)
 marketing_orchestrator = MarketingOrchestrator(engine)
 customer_acquisition_workflow = CustomerAcquisitionWorkflow(marketing_orchestrator)
+market_analysis_workflow = MarketAnalysisWorkflow(marketing_orchestrator, "market_analysis", "/api/market/analyze", "market.analyze")
+market_opportunities_workflow = MarketAnalysisWorkflow(marketing_orchestrator, "market_opportunities", "/api/market/opportunities", "market.opportunities")
+market_competitors_workflow = MarketAnalysisWorkflow(marketing_orchestrator, "market_competitors", "/api/market/competitors", "market.competitors")
+market_seasonality_workflow = MarketAnalysisWorkflow(marketing_orchestrator, "market_seasonality", "/api/market/seasonality", "market.seasonality")
+market_pricing_workflow = MarketAnalysisWorkflow(marketing_orchestrator, "market_pricing", "/api/market/pricing", "market.pricing")
 
 
 def _provider_http_exception(error: ValueError) -> HTTPException:
@@ -54,6 +61,31 @@ def query_core_intelligence(payload: IntelligenceRequest) -> IntelligenceRespons
 @app.post("/api/customer/analyze", response_model=CustomerAnalyzeResponse)
 def analyze_customer(payload: CustomerAnalyzeRequest) -> CustomerAnalyzeResponse:
     return customer_acquisition_workflow.run(payload)
+
+
+@app.post("/api/market/analyze", response_model=MarketAnalysisResponse)
+def analyze_market(payload: MarketAnalyzeRequest) -> MarketAnalysisResponse:
+    return market_analysis_workflow.run(payload)
+
+
+@app.post("/api/market/opportunities", response_model=MarketAnalysisResponse)
+def analyze_market_opportunities(payload: MarketAnalyzeRequest) -> MarketAnalysisResponse:
+    return market_opportunities_workflow.run(payload)
+
+
+@app.post("/api/market/competitors", response_model=MarketAnalysisResponse)
+def analyze_market_competitors(payload: MarketAnalyzeRequest) -> MarketAnalysisResponse:
+    return market_competitors_workflow.run(payload)
+
+
+@app.post("/api/market/seasonality", response_model=MarketAnalysisResponse)
+def analyze_market_seasonality(payload: MarketAnalyzeRequest) -> MarketAnalysisResponse:
+    return market_seasonality_workflow.run(payload)
+
+
+@app.post("/api/market/pricing", response_model=MarketAnalysisResponse)
+def analyze_market_pricing(payload: MarketAnalyzeRequest) -> MarketAnalysisResponse:
+    return market_pricing_workflow.run(payload)
 
 
 @app.get("/api/ai/providers", response_model=list[ProviderRecord])
