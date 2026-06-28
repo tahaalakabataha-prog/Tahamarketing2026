@@ -20,8 +20,10 @@ from core_intelligence.models import IntelligenceRequest, IntelligenceResponse
 from orchestrator.orchestrator import MarketingOrchestrator
 from services.customer_intelligence_service import CustomerAnalyzeRequest, CustomerAnalyzeResponse
 from services.market_intelligence_service import MarketAnalyzeRequest, MarketAnalysisResponse
+from services.recommendation_service import RecommendationRequest, RecommendationResponse
 from workflows.customer_acquisition_workflow import CustomerAcquisitionWorkflow
 from workflows.market_analysis_workflow import MarketAnalysisWorkflow
+from workflows.recommendation_workflow import RecommendationWorkflow
 
 
 app = FastAPI(title="Taha Marketing Brain Core Intelligence API")
@@ -35,6 +37,11 @@ market_opportunities_workflow = MarketAnalysisWorkflow(marketing_orchestrator, "
 market_competitors_workflow = MarketAnalysisWorkflow(marketing_orchestrator, "market_competitors", "/api/market/competitors", "market.competitors")
 market_seasonality_workflow = MarketAnalysisWorkflow(marketing_orchestrator, "market_seasonality", "/api/market/seasonality", "market.seasonality")
 market_pricing_workflow = MarketAnalysisWorkflow(marketing_orchestrator, "market_pricing", "/api/market/pricing", "market.pricing")
+recommendation_generate_workflow = RecommendationWorkflow(marketing_orchestrator, "recommendations_generate", "/api/recommendations/generate", "recommendations.generate")
+recommendation_services_workflow = RecommendationWorkflow(marketing_orchestrator, "recommendations_services", "/api/recommendations/services", "recommendations.services")
+recommendation_campaign_workflow = RecommendationWorkflow(marketing_orchestrator, "recommendations_campaign", "/api/recommendations/campaign", "recommendations.campaign")
+recommendation_pricing_workflow = RecommendationWorkflow(marketing_orchestrator, "recommendations_pricing", "/api/recommendations/pricing", "recommendations.pricing")
+recommendation_next_actions_workflow = RecommendationWorkflow(marketing_orchestrator, "recommendations_next_actions", "/api/recommendations/next-actions", "recommendations.next_actions")
 
 
 def _provider_http_exception(error: ValueError) -> HTTPException:
@@ -86,6 +93,31 @@ def analyze_market_seasonality(payload: MarketAnalyzeRequest) -> MarketAnalysisR
 @app.post("/api/market/pricing", response_model=MarketAnalysisResponse)
 def analyze_market_pricing(payload: MarketAnalyzeRequest) -> MarketAnalysisResponse:
     return market_pricing_workflow.run(payload)
+
+
+@app.post("/api/recommendations/generate", response_model=RecommendationResponse)
+def generate_recommendations(payload: RecommendationRequest) -> RecommendationResponse:
+    return recommendation_generate_workflow.run(payload)
+
+
+@app.post("/api/recommendations/services", response_model=RecommendationResponse)
+def recommend_services(payload: RecommendationRequest) -> RecommendationResponse:
+    return recommendation_services_workflow.run(payload)
+
+
+@app.post("/api/recommendations/campaign", response_model=RecommendationResponse)
+def recommend_campaign(payload: RecommendationRequest) -> RecommendationResponse:
+    return recommendation_campaign_workflow.run(payload)
+
+
+@app.post("/api/recommendations/pricing", response_model=RecommendationResponse)
+def recommend_pricing(payload: RecommendationRequest) -> RecommendationResponse:
+    return recommendation_pricing_workflow.run(payload)
+
+
+@app.post("/api/recommendations/next-actions", response_model=RecommendationResponse)
+def recommend_next_actions(payload: RecommendationRequest) -> RecommendationResponse:
+    return recommendation_next_actions_workflow.run(payload)
 
 
 @app.get("/api/ai/providers", response_model=list[ProviderRecord])

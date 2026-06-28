@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?><testsuites name="pytest tests"><testsuite name="pytest" errors="0" failures="7" skipped="0" tests="7" time="0.390" timestamp="2026-06-28T01:28:43.619215+00:00" hostname="agent-env-a06bd041-ffc5-4adf-a587-044bbe34f5fd"><testcase classname="backend.tests.test_recommendation_intelligence_api" name="test_recommendation_endpoints_return_required_unified_fields[/api/recommendations/generate-generate-generate]" time="0.057"><failure message="assert 404 == 200&#10; +  where 404 = &lt;Response [404]&gt;.status_code">backend/tests/test_recommendation_intelligence_api.py:59: in test_recommendation_endpoints_return_required_unified_fields
+    assert response.status_code == 200
+E   assert 404 == 200
+E    +  where 404 = &lt;Response [404]&gt;.status_code</failure></testcase><testcase classname="backend.tests.test_recommendation_intelligence_api" name="test_recommendation_endpoints_return_required_unified_fields[/api/recommendations/services-services-services]" time="0.042"><failure message="assert 404 == 200&#10; +  where 404 = &lt;Response [404]&gt;.status_code">backend/tests/test_recommendation_intelligence_api.py:59: in test_recommendation_endpoints_return_required_unified_fields
+    assert response.status_code == 200
+E   assert 404 == 200
+E    +  where 404 = &lt;Response [404]&gt;.status_code</failure></testcase><testcase classname="backend.tests.test_recommendation_intelligence_api" name="test_recommendation_endpoints_return_required_unified_fields[/api/recommendations/campaign-campaign-campaign]" time="0.036"><failure message="assert 404 == 200&#10; +  where 404 = &lt;Response [404]&gt;.status_code">backend/tests/test_recommendation_intelligence_api.py:59: in test_recommendation_endpoints_return_required_unified_fields
+    assert response.status_code == 200
+E   assert 404 == 200
+E    +  where 404 = &lt;Response [404]&gt;.status_code</failure></testcase><testcase classname="backend.tests.test_recommendation_intelligence_api" name="test_recommendation_endpoints_return_required_unified_fields[/api/recommendations/pricing-pricing-pricing]" time="0.037"><failure message="assert 404 == 200&#10; +  where 404 = &lt;Response [404]&gt;.status_code">backend/tests/test_recommendation_intelligence_api.py:59: in test_recommendation_endpoints_return_required_unified_fields
+    assert response.status_code == 200
+E   assert 404 == 200
+E    +  where 404 = &lt;Response [404]&gt;.status_code</failure></testcase><testcase classname="backend.tests.test_recommendation_intelligence_api" name="test_recommendation_endpoints_return_required_unified_fields[/api/recommendations/next-actions-next_actions-next_actions]" time="0.039"><failure message="assert 404 == 200&#10; +  where 404 = &lt;Response [404]&gt;.status_code">backend/tests/test_recommendation_intelligence_api.py:59: in test_recommendation_endpoints_return_required_unified_fields
+    assert response.status_code == 200
+E   assert 404 == 200
+E    +  where 404 = &lt;Response [404]&gt;.status_code</failure></testcase><testcase classname="backend.tests.test_recommendation_intelligence_api" name="test_customer_analyze_regression_after_recommendation_integration" time="0.039"><failure message="assert 404 == 200&#10; +  where 404 = &lt;Response [404]&gt;.status_code">backend/tests/test_recommendation_intelligence_api.py:85: in test_customer_analyze_regression_after_recommendation_integration
+    assert response.status_code == 200
+E   assert 404 == 200
+E    +  where 404 = &lt;Response [404]&gt;.status_code</failure></testcase><testcase classname="backend.tests.test_recommendation_intelligence_api" name="test_market_analyze_regression_after_recommendation_integration" time="0.041"><failure message="assert 404 == 200&#10; +  where 404 = &lt;Response [404]&gt;.status_code">backend/tests/test_recommendation_intelligence_api.py:105: in test_market_analyze_regression_after_recommendation_integration
+    assert response.status_code == 200
+E   assert 404 == 200
+E    +  where 404 = &lt;Response [404]&gt;.status_code</failure></testcase></testsuite></testsuites>
