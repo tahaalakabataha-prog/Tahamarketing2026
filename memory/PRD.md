@@ -42,3 +42,10 @@
 - Added structured provider validation/result models for future UI consumption.
 - ProviderManager now exposes validation and connection-readiness logic for the future AI Settings UI.
 - Current provider storage remains in-memory by design for this phase.
+
+
+## Update: Market Intelligence Package
+- Added operational MarketIntelligenceService over CoreIntelligenceEngine + ReasoningEngine.
+- Added MarketAnalysisWorkflow and five backend market APIs: analyze, opportunities, competitors, seasonality, pricing.
+- Updated orchestrator dispatcher to prioritize explicit operation/api matches to prevent cross-service misrouting.
+- Market package now returns summary, opportunities, threats, seasonality insights, pricing recommendations, recommended decision, confidence, alternatives, and evidence fields.

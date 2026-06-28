@@ -206,7 +206,7 @@ class MarketIntelligenceService(BaseIntelligenceService):
             "direct_threats": self.extract_bullets_after_heading(competitors_text, "التهديدات المباشرة"),
             "indirect_threats": self.extract_bullets_after_heading(competitors_text, "التهديدات غير المباشرة"),
             "competitive_advantages": self.extract_bullets_after_heading(competitors_text, "يجب التركيز دائماً على"),
-            "main_seasons": self.extract_numbered_sections("knowledge/market/seasons.md") and [],
+            "main_seasons": [self.clean_numbered_title(title) for title, _ in self.extract_numbered_sections("knowledge/market/seasons.md")],
             "seasons_text": [seasons_text],
         }
 
