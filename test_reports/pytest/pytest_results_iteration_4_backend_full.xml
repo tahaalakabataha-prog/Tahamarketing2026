@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="utf-8"?><testsuites name="pytest tests"><testsuite name="pytest" errors="0" failures="16" skipped="0" tests="16" time="0.781" timestamp="2026-06-28T02:12:29.218584+00:00" hostname="agent-env-a06bd041-ffc5-4adf-a587-044bbe34f5fd"><testcase classname="backend.tests.test_ai_providers_api.TestAIProviderEndpoints" name="test_provider_crud_controls_selection_and_routing" time="0.061"><failure message="assert 404 == 200&#10; +  where 404 = &lt;Response [404]&gt;.status_code">backend/tests/test_ai_providers_api.py:50: in test_provider_crud_controls_selection_and_routing
+    assert create_a.status_code == 200
+E   assert 404 == 200
+E    +  where 404 = &lt;Response [404]&gt;.status_code</failure></testcase><testcase classname="backend.tests.test_ai_providers_api" name="test_customer_analyze_regression" time="0.037"><failure message="assert 404 == 200&#10; +  where 404 = &lt;Response [404]&gt;.status_code">backend/tests/test_ai_providers_api.py:192: in test_customer_analyze_regression
+    assert response.status_code == 200
+E   assert 404 == 200
+E    +  where 404 = &lt;Response [404]&gt;.status_code</failure></testcase><testcase classname="backend.tests.test_ai_providers_api" name="test_provider_not_found_paths" time="0.042"><failure message="assert 404 == 400&#10; +  where 404 = &lt;Response [404]&gt;.status_code">backend/tests/test_ai_providers_api.py:208: in test_provider_not_found_paths
+    assert update_response.status_code == 400
+E   assert 404 == 400
+E    +  where 404 = &lt;Response [404]&gt;.status_code</failure></testcase><testcase classname="backend.tests.test_market_intelligence_api" name="test_market_endpoints_return_required_decision_fields[/api/market/analyze-market]" time="0.038"><failure message="assert 404 == 200&#10; +  where 404 = &lt;Response [404]&gt;.status_code">backend/tests/test_market_intelligence_api.py:53: in test_market_endpoints_return_required_decision_fields
+    assert response.status_code == 200
+E   assert 404 == 200
+E    +  where 404 = &lt;Response [404]&gt;.status_code</failure></testcase><testcase classname="backend.tests.test_market_intelligence_api" name="test_market_endpoints_return_required_decision_fields[/api/market/opportunities-opportunities]" time="0.036"><failure message="assert 404 == 200&#10; +  where 404 = &lt;Response [404]&gt;.status_code">backend/tests/test_market_intelligence_api.py:53: in test_market_endpoints_return_required_decision_fields
+    assert response.status_code == 200
+E   assert 404 == 200
+E    +  where 404 = &lt;Response [404]&gt;.status_code</failure></testcase><testcase classname="backend.tests.test_market_intelligence_api" name="test_market_endpoints_return_required_decision_fields[/api/market/competitors-competitors]" time="0.046"><failure message="assert 404 == 200&#10; +  where 404 = &lt;Response [404]&gt;.status_code">backend/tests/test_market_intelligence_api.py:53: in test_market_endpoints_return_required_decision_fields
+    assert response.status_code == 200
+E   assert 404 == 200
+E    +  where 404 = &lt;Response [404]&gt;.status_code</failure></testcase><testcase classname="backend.tests.test_market_intelligence_api" name="test_market_endpoints_return_required_decision_fields[/api/market/seasonality-seasonality]" time="0.038"><failure message="assert 404 == 200&#10; +  where 404 = &lt;Response [404]&gt;.status_code">backend/tests/test_market_intelligence_api.py:53: in test_market_endpoints_return_required_decision_fields
+    assert response.status_code == 200
+E   assert 404 == 200
+E    +  where 404 = &lt;Response [404]&gt;.status_code</failure></testcase><testcase classname="backend.tests.test_market_intelligence_api" name="test_market_endpoints_return_required_decision_fields[/api/market/pricing-pricing]" time="0.041"><failure message="assert 404 == 200&#10; +  where 404 = &lt;Response [404]&gt;.status_code">backend/tests/test_market_intelligence_api.py:53: in test_market_endpoints_return_required_decision_fields
+    assert response.status_code == 200
+E   assert 404 == 200
+E    +  where 404 = &lt;Response [404]&gt;.status_code</failure></testcase><testcase classname="backend.tests.test_market_intelligence_api" name="test_customer_analyze_regression_after_market_integration" time="0.037"><failure message="assert 404 == 200&#10; +  where 404 = &lt;Response [404]&gt;.status_code">backend/tests/test_market_intelligence_api.py:75: in test_customer_analyze_regression_after_market_integration
+    assert response.status_code == 200
+E   assert 404 == 200
+E    +  where 404 = &lt;Response [404]&gt;.status_code</failure></testcase><testcase classname="backend.tests.test_recommendation_intelligence_api" name="test_recommendation_endpoints_return_required_unified_fields[/api/recommendations/generate-generate-generate]" time="0.037"><failure message="assert 404 == 200&#10; +  where 404 = &lt;Response [404]&gt;.status_code">backend/tests/test_recommendation_intelligence_api.py:59: in test_recommendation_endpoints_return_required_unified_fields
+    assert response.status_code == 200
+E   assert 404 == 200
+E    +  where 404 = &lt;Response [404]&gt;.status_code</failure></testcase><testcase classname="backend.tests.test_recommendation_intelligence_api" name="test_recommendation_endpoints_return_required_unified_fields[/api/recommendations/services-services-services]" time="0.037"><failure message="assert 404 == 200&#10; +  where 404 = &lt;Response [404]&gt;.status_code">backend/tests/test_recommendation_intelligence_api.py:59: in test_recommendation_endpoints_return_required_unified_fields
+    assert response.status_code == 200
+E   assert 404 == 200
+E    +  where 404 = &lt;Response [404]&gt;.status_code</failure></testcase><testcase classname="backend.tests.test_recommendation_intelligence_api" name="test_recommendation_endpoints_return_required_unified_fields[/api/recommendations/campaign-campaign-campaign]" time="0.037"><failure message="assert 404 == 200&#10; +  where 404 = &lt;Response [404]&gt;.status_code">backend/tests/test_recommendation_intelligence_api.py:59: in test_recommendation_endpoints_return_required_unified_fields
+    assert response.status_code == 200
+E   assert 404 == 200
+E    +  where 404 = &lt;Response [404]&gt;.status_code</failure></testcase><testcase classname="backend.tests.test_recommendation_intelligence_api" name="test_recommendation_endpoints_return_required_unified_fields[/api/recommendations/pricing-pricing-pricing]" time="0.042"><failure message="assert 404 == 200&#10; +  where 404 = &lt;Response [404]&gt;.status_code">backend/tests/test_recommendation_intelligence_api.py:59: in test_recommendation_endpoints_return_required_unified_fields
+    assert response.status_code == 200
+E   assert 404 == 200
+E    +  where 404 = &lt;Response [404]&gt;.status_code</failure></testcase><testcase classname="backend.tests.test_recommendation_intelligence_api" name="test_recommendation_endpoints_return_required_unified_fields[/api/recommendations/next-actions-next_actions-next_actions]" time="0.037"><failure message="assert 404 == 200&#10; +  where 404 = &lt;Response [404]&gt;.status_code">backend/tests/test_recommendation_intelligence_api.py:59: in test_recommendation_endpoints_return_required_unified_fields
+    assert response.status_code == 200
+E   assert 404 == 200
+E    +  where 404 = &lt;Response [404]&gt;.status_code</failure></testcase><testcase classname="backend.tests.test_recommendation_intelligence_api" name="test_customer_analyze_regression_after_recommendation_integration" time="0.034"><failure message="assert 404 == 200&#10; +  where 404 = &lt;Response [404]&gt;.status_code">backend/tests/test_recommendation_intelligence_api.py:85: in test_customer_analyze_regression_after_recommendation_integration
+    assert response.status_code == 200
+E   assert 404 == 200
+E    +  where 404 = &lt;Response [404]&gt;.status_code</failure></testcase><testcase classname="backend.tests.test_recommendation_intelligence_api" name="test_market_analyze_regression_after_recommendation_integration" time="0.049"><failure message="assert 404 == 200&#10; +  where 404 = &lt;Response [404]&gt;.status_code">backend/tests/test_recommendation_intelligence_api.py:105: in test_market_analyze_regression_after_recommendation_integration
+    assert response.status_code == 200
+E   assert 404 == 200
+E    +  where 404 = &lt;Response [404]&gt;.status_code</failure></testcase></testsuite></testsuites>
