@@ -1,0 +1,60 @@
+{
+  "summary": "Executed backend-only external verification for AI Settings Provider APIs and customer analyze regression using public backend URL; all tested endpoints returned 404.",
+  "backend_issues": {
+    "critical": [
+      {
+        "endpoint": "/api/ai/providers (and all listed provider sub-routes)",
+        "issue": "Public backend returns 404 Not Found; feature endpoints are not reachable externally.",
+        "priority": "CRITICAL"
+      },
+      {
+        "endpoint": "/api/customer/analyze",
+        "issue": "Regression endpoint also returns 404 externally.",
+        "priority": "HIGH"
+      },
+      {
+        "endpoint": "/api/health",
+        "issue": "Health route returns 404 on public URL, indicating deployment/routing mismatch.",
+        "priority": "CRITICAL"
+      }
+    ],
+    "minor": [
+      {
+        "endpoint": "/api/ai/providers/{provider_id} (update path in code)",
+        "issue": "Code maps missing provider on update to HTTP 400 (not found semantics usually 404)."
+      }
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": []
+  },
+  "test_report_links": [
+    "/app/backend/tests/test_ai_providers_api.py",
+    "/app/test_reports/pytest/pytest_results.xml"
+  ],
+  "action_items": [
+    "Verify public deployment points to this backend build and correct ingress routing.",
+    "Ensure /api/* routes are exposed on public base URL used by QA.",
+    "Re-run external regression after deployment is fixed.",
+    "Optionally align missing-provider update response to 404 for consistency."
+  ],
+  "critical_code_review_comments": [
+    "Provider storage is in-memory only; all provider config resets on process restart (acceptable for current phase if intentional, but non-persistent).",
+    "No auth/guarding on provider-management endpoints; acceptable only if this phase intentionally leaves security out of scope."
+  ],
+  "updated_files": [
+    "/app/backend/tests/test_ai_providers_api.py",
+    "/app/test_reports/iteration_1.json"
+  ],
+  "success_rate": {
+    "backend": "0%",
+    "frontend": "N/A"
+  },
+  "seed_data_creation": "Created TEST_ prefixed providers in test logic only; no data persisted because all external calls returned 404.",
+  "retest_needed": true,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Public base_url env available as shell var 'base_url' (https://demobackend.emergentagent.com) returned 404 for /, /api/health, and all required endpoints. Local code review shows endpoints are implemented in backend/server.py, suggesting deploy/ingress mismatch rather than endpoint absence in source.",
+  "rca of the issue": "Reproduction: run pytest with REACT_APP_BACKEND_URL=$base_url against /app/backend/tests/test_ai_providers_api.py; all 3 tests fail with 404. Direct curl to $base_url/api/health also returns 404. Likely root cause: external URL not serving this backend service version or ingress route misconfigured. Mitigation: redeploy/rebind ingress to current backend app, then rerun external pytest suite. MOCKED: none."
+}

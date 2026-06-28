@@ -1,5 +1,6 @@
 from typing import Dict, List, Optional
 
+from .ai_request import AIRequest
 from .provider_models import ProviderRecord, ProviderSelectionResult, ProviderUpsertRequest
 from .provider_selector import ProviderSelector
 from .provider_storage import InMemoryProviderStorage, ProviderStorage
@@ -60,12 +61,54 @@ class ProviderManager:
     def list_providers(self) -> List[ProviderRecord]:
         return sorted(self.storage.list_all(), key=lambda item: item.priority)
 
+    def validate_provider(self, payload: ProviderUpsertRequest) -> Dict[str, object]:
+        errors = self.validator.collect_errors(payload)
+        return {
+            "valid": len(errors) == 0,
+            "errors": errors,
+            "normalized_status": payload.status,
+            "supported_capabilities": payload.supported_capabilities,
+        }
+
     def select_provider(self, capability: AICapability, preferred_provider_id: Optional[str] = None) -> ProviderSelectionResult:
         return self.selector.select(
             providers=self.list_providers(),
             capability=capability,
             preferred_provider_id=preferred_provider_id,
         )
+
+    def test_connection(self, provider_id: str, capability: AICapability, operation_name: str = "provider_connection_test") -> Dict[str, object]:
+        provider = self.get_provider(provider_id)
+        selection = self.select_provider(capability=capability, preferred_provider_id=provider_id)
+        request = AIRequest(
+            capability=capability,
+            operation_name=operation_name,
+            preferred_provider=provider_id,
+        )
+        routing_plan = {
+            "operation_name": request.operation_name,
+            "capability": request.capability.value,
+            "preferred_provider": request.preferred_provider,
+            "candidate_providers": selection.candidate_provider_ids,
+            "selected_provider": selection.selected_provider_id,
+            "selection_reason": selection.reason,
+        }
+
+        success = selection.selected_provider_id == provider_id and provider.enabled and provider.status == "available"
+        message = (
+            "Provider is configuration-ready and selectable by the AI gateway."
+            if success
+            else "Provider is stored, but it is not currently selectable by the AI gateway."
+        )
+        return {
+            "provider_id": provider.provider_id,
+            "provider_name": provider.name,
+            "capability": capability,
+            "success": success,
+            "status": provider.status,
+            "message": message,
+            "routing_plan": routing_plan,
+        }
 
     def _save(self, payload: ProviderUpsertRequest) -> ProviderRecord:
         self.validator.validate_upsert(payload)

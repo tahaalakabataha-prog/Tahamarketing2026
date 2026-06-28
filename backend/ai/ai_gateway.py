@@ -2,8 +2,8 @@ from typing import Dict, List
 
 from .ai_request import AIRequest
 from .ai_response import AIResponse
-from .provider_manager import ProviderManager
 from .provider_models import ProviderSelectionResult
+from .provider_manager import ProviderManager
 
 
 class AIGateway:

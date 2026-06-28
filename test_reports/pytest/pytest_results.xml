@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?><testsuites name="pytest tests"><testsuite name="pytest" errors="0" failures="3" skipped="0" tests="3" time="0.234" timestamp="2026-06-28T01:13:21.226972+00:00" hostname="agent-env-a06bd041-ffc5-4adf-a587-044bbe34f5fd"><testcase classname="backend.tests.test_ai_providers_api.TestAIProviderEndpoints" name="test_provider_crud_controls_selection_and_routing" time="0.067"><failure message="assert 404 == 200&#10; +  where 404 = &lt;Response [404]&gt;.status_code">backend/tests/test_ai_providers_api.py:50: in test_provider_crud_controls_selection_and_routing
+    assert create_a.status_code == 200
+E   assert 404 == 200
+E    +  where 404 = &lt;Response [404]&gt;.status_code</failure></testcase><testcase classname="backend.tests.test_ai_providers_api" name="test_customer_analyze_regression" time="0.037"><failure message="assert 404 == 200&#10; +  where 404 = &lt;Response [404]&gt;.status_code">backend/tests/test_ai_providers_api.py:192: in test_customer_analyze_regression
+    assert response.status_code == 200
+E   assert 404 == 200
+E    +  where 404 = &lt;Response [404]&gt;.status_code</failure></testcase><testcase classname="backend.tests.test_ai_providers_api" name="test_provider_not_found_paths" time="0.039"><failure message="assert 404 == 400&#10; +  where 404 = &lt;Response [404]&gt;.status_code">backend/tests/test_ai_providers_api.py:208: in test_provider_not_found_paths
+    assert update_response.status_code == 400
+E   assert 404 == 400
+E    +  where 404 = &lt;Response [404]&gt;.status_code</failure></testcase></testsuite></testsuites>
