@@ -32,6 +32,8 @@ class ProviderManager:
         return self._save(normalized_payload)
 
     def delete_provider(self, provider_id: str) -> None:
+        if not self.storage.get(provider_id):
+            raise ValueError(f"Provider '{provider_id}' not found")
         self.storage.delete(provider_id)
 
     def enable_provider(self, provider_id: str) -> ProviderRecord:

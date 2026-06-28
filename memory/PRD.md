@@ -35,3 +35,10 @@
 - بناء خدمات تطبيقية فوق النواة: Customer Intelligence Service, Market Intelligence Service, Content Planning Service.
 - إضافة endpoints متخصصة تستخدم نفس Core Intelligence Engine بدل منطق منفصل.
 - تجهيز طبقة orchestration للمراحل اللاحقة في النظام.
+
+
+## Update: AI Settings Backend Module
+- Added provider-management backend APIs for listing, creating, updating, deleting, enabling/disabling, reprioritizing, validating, default selection, routing-plan inspection, and connection-readiness testing.
+- Added structured provider validation/result models for future UI consumption.
+- ProviderManager now exposes validation and connection-readiness logic for the future AI Settings UI.
+- Current provider storage remains in-memory by design for this phase.

@@ -30,6 +30,12 @@ marketing_orchestrator = MarketingOrchestrator(engine)
 customer_acquisition_workflow = CustomerAcquisitionWorkflow(marketing_orchestrator)
 
 
+def _provider_http_exception(error: ValueError) -> HTTPException:
+    message = str(error)
+    status_code = 404 if "not found" in message.lower() else 400
+    return HTTPException(status_code=status_code, detail=message)
+
+
 @app.get("/api/health")
 def health() -> dict:
     return {"status": "ok", "service": "core-intelligence-engine"}
@@ -60,7 +66,7 @@ def add_ai_provider(payload: ProviderUpsertRequest) -> ProviderRecord:
     try:
         return provider_manager.add_provider(payload)
     except ValueError as error:
-        raise HTTPException(status_code=400, detail=str(error)) from error
+        raise _provider_http_exception(error) from error
 
 
 @app.put("/api/ai/providers/{provider_id}", response_model=ProviderRecord)
@@ -68,13 +74,16 @@ def update_ai_provider(provider_id: str, payload: ProviderUpsertRequest) -> Prov
     try:
         return provider_manager.update_provider(provider_id, payload)
     except ValueError as error:
-        raise HTTPException(status_code=400, detail=str(error)) from error
+        raise _provider_http_exception(error) from error
 
 
 @app.delete("/api/ai/providers/{provider_id}")
 def delete_ai_provider(provider_id: str) -> dict:
-    provider_manager.delete_provider(provider_id)
-    return {"deleted": True, "provider_id": provider_id}
+    try:
+        provider_manager.delete_provider(provider_id)
+        return {"deleted": True, "provider_id": provider_id}
+    except ValueError as error:
+        raise _provider_http_exception(error) from error
 
 
 @app.post("/api/ai/providers/{provider_id}/enable", response_model=ProviderRecord)
@@ -82,7 +91,7 @@ def enable_ai_provider(provider_id: str) -> ProviderRecord:
     try:
         return provider_manager.enable_provider(provider_id)
     except ValueError as error:
-        raise HTTPException(status_code=404, detail=str(error)) from error
+        raise _provider_http_exception(error) from error
 
 
 @app.post("/api/ai/providers/{provider_id}/disable", response_model=ProviderRecord)
@@ -90,7 +99,7 @@ def disable_ai_provider(provider_id: str) -> ProviderRecord:
     try:
         return provider_manager.disable_provider(provider_id)
     except ValueError as error:
-        raise HTTPException(status_code=404, detail=str(error)) from error
+        raise _provider_http_exception(error) from error
 
 
 @app.post("/api/ai/providers/{provider_id}/priority", response_model=ProviderRecord)
@@ -98,7 +107,7 @@ def change_ai_provider_priority(provider_id: str, payload: ProviderPriorityUpdat
     try:
         return provider_manager.change_priority(provider_id, payload.priority)
     except ValueError as error:
-        raise HTTPException(status_code=400, detail=str(error)) from error
+        raise _provider_http_exception(error) from error
 
 
 @app.post("/api/ai/providers/{provider_id}/default", response_model=ProviderRecord)
@@ -106,7 +115,7 @@ def set_default_ai_provider(provider_id: str) -> ProviderRecord:
     try:
         return provider_manager.set_default_provider(provider_id)
     except ValueError as error:
-        raise HTTPException(status_code=404, detail=str(error)) from error
+        raise _provider_http_exception(error) from error
 
 
 @app.post("/api/ai/providers/validate", response_model=ProviderValidationResult)
@@ -125,7 +134,7 @@ def test_ai_provider_connection(payload: ProviderConnectionTestRequest) -> Provi
         )
         return ProviderConnectionTestResult(**result)
     except ValueError as error:
-        raise HTTPException(status_code=404, detail=str(error)) from error
+        raise _provider_http_exception(error) from error
 
 
 @app.get("/api/ai/providers/select/{capability}", response_model=ProviderSelectionResult)
