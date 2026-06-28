@@ -49,3 +49,10 @@
 - Added MarketAnalysisWorkflow and five backend market APIs: analyze, opportunities, competitors, seasonality, pricing.
 - Updated orchestrator dispatcher to prioritize explicit operation/api matches to prevent cross-service misrouting.
 - Market package now returns summary, opportunities, threats, seasonality insights, pricing recommendations, recommended decision, confidence, alternatives, and evidence fields.
+
+
+## Update: Recommendation Intelligence Package
+- Added RecommendationService and RecommendationWorkflow to unify customer + market + company knowledge into operational recommendations.
+- Added five recommendation APIs: generate, services, campaign, pricing, next-actions.
+- Recommendation outputs now include services, campaign, pricing strategy, communication style, next actions, priority score, confidence score, evidence, and alternatives.
+- Customer and Market services are now reusable dependency layers for higher-order recommendation capabilities.
