@@ -5,9 +5,12 @@ import { StatCard } from '../components/ui/StatCard'
 import { StatusBadge } from '../components/ui/StatusBadge'
 
 export default function DashboardPage() {
-  const { loading, error, health, providers, catalog } = usePlatformSummary()
+  const { loading, error, health, providers, catalog, processOverview } = usePlatformSummary()
   const activeProviders = providers.filter((provider) => provider.enabled).length
   const engines = catalog?.engines ?? []
+  const processes = processOverview?.processes ?? []
+  const completedProcesses = processOverview?.status_counts.completed ?? 0
+  const failedProcesses = processOverview?.status_counts.failed ?? 0
 
   return (
     <div className="page-stack" data-testid="dashboard-page">
@@ -49,13 +52,22 @@ export default function DashboardPage() {
               ['Market Intelligence', 'API Live'],
               ['Recommendations', 'API Live'],
               ['AI Providers', 'API Live'],
-              ['Business Processes', 'Mock + Shared Context'],
+              ['Business Processes', processes.length > 0 ? 'API Live' : 'Pending'],
             ].map(([label, status], index) => (
               <div key={label} className="route-readiness-item" data-testid={`dashboard-route-readiness-${index}`}>
                 <span>{label}</span>
                 <StatusBadge label={status} tone={status.includes('Live') ? 'active' : 'pending'} testId={`dashboard-route-readiness-badge-${index}`} />
               </div>
             ))}
+          </div>
+        </Card>
+
+        <Card title="Business Process Snapshot" subtitle="حالة العمليات الفعلية من محرك التنفيذ" testId="dashboard-process-snapshot-card">
+          <div className="metric-list">
+            <div data-testid="dashboard-process-total"><span>إجمالي العمليات</span><strong>{processOverview?.total_processes ?? 0}</strong></div>
+            <div data-testid="dashboard-process-completed"><span>عمليات مكتملة</span><strong>{completedProcesses}</strong></div>
+            <div data-testid="dashboard-process-failed"><span>عمليات متعثرة</span><strong>{failedProcesses}</strong></div>
+            <div data-testid="dashboard-process-last"><span>آخر عملية محدثة</span><strong>{processes.find((item) => item.last_run)?.name ?? 'لا توجد تشغيلات بعد'}</strong></div>
           </div>
         </Card>
       </section>

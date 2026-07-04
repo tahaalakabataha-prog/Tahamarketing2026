@@ -15,6 +15,7 @@ from ai.provider_models import (
     ProviderUpsertRequest,
     ProviderValidationResult,
 )
+from business_process.process_models import ProcessStateView
 from core_intelligence.engine import CoreIntelligenceEngine
 from core_intelligence.models import IntelligenceRequest, IntelligenceResponse
 from orchestrator.orchestrator import MarketingOrchestrator
@@ -58,6 +59,16 @@ def health() -> dict:
 @app.get("/api/core-intelligence/catalog")
 def catalog() -> dict:
     return engine.catalog()
+
+
+@app.get("/api/business-processes", response_model=list[ProcessStateView])
+def list_business_processes() -> list[ProcessStateView]:
+    return marketing_orchestrator.list_process_states()
+
+
+@app.get("/api/business-processes/overview")
+def business_process_overview() -> dict:
+    return marketing_orchestrator.process_overview()
 
 
 @app.post("/api/core-intelligence/query", response_model=IntelligenceResponse)

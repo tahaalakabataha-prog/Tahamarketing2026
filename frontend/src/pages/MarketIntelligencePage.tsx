@@ -4,6 +4,7 @@ import { Button } from '../components/ui/Button'
 import { Card } from '../components/ui/Card'
 import { DataTable } from '../components/ui/DataTable'
 import { FieldGroup, TextArea, TextInput } from '../components/ui/FormField'
+import { usePlatformSummary } from '../context/platform-context'
 
 type MarketResponse = {
   analysis_type: string
@@ -12,9 +13,11 @@ type MarketResponse = {
   opportunities: string[]
   threats: string[]
   pricing_recommendations: string[]
+  business_process?: { process_id: string; run_id: string; name: string; state: string; completed_capabilities: string[]; failed_capabilities: string[]; execution_sequence: string[] }
 }
 
 export default function MarketIntelligencePage() {
+  const { refresh } = usePlatformSummary()
   const [form, setForm] = useState({
     objective: 'نريد تحليل السوق لقطاع المطاعم والكافيهات واتخاذ قرار نمو',
     sector: 'المطاعم والكافيهات',
@@ -40,6 +43,7 @@ export default function MarketIntelligencePage() {
         constraints: form.constraints.split(',').map((item) => item.trim()).filter(Boolean),
       })
       setResult(response)
+      await refresh()
     } catch (err) {
       setError(err instanceof Error ? err.message : 'تعذر تنفيذ تحليل السوق.')
     } finally {
@@ -67,6 +71,7 @@ export default function MarketIntelligencePage() {
               <div data-testid="market-analysis-type"><span>Type</span><strong>{result.analysis_type}</strong></div>
               <div data-testid="market-decision"><span>Decision</span><strong>{result.recommended_decision}</strong></div>
               <div data-testid="market-confidence"><span>Confidence</span><strong>{result.confidence_score}</strong></div>
+              <div data-testid="market-process-state"><span>Process State</span><strong>{result.business_process?.state ?? 'idle'}</strong></div>
             </div>
           ) : <p className="empty-copy" data-testid="market-empty-state">شغّل التحليل لعرض القرار.</p>}
         </Card>

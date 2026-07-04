@@ -3,10 +3,18 @@ import { api } from '../lib/api'
 import { Button } from '../components/ui/Button'
 import { Card } from '../components/ui/Card'
 import { FieldGroup, TextArea, TextInput } from '../components/ui/FormField'
+import { usePlatformSummary } from '../context/platform-context'
 
-type WorkspaceResult = { recommended_decision?: string; confidence_score?: number; recommendation_type?: string; market_summary?: string }
+type WorkspaceResult = {
+  recommended_decision?: string
+  confidence_score?: number
+  recommendation_type?: string
+  market_summary?: string
+  business_process?: { process_id: string; run_id: string; name: string; state: string; completed_capabilities: string[]; failed_capabilities: string[]; execution_sequence: string[] }
+}
 
 export default function AIWorkspacePage() {
+  const { refresh } = usePlatformSummary()
   const [objective, setObjective] = useState('نريد توصية تشغيلية موحدة لإطلاق عرض موجه لقطاع المطاعم')
   const [sector, setSector] = useState('المطاعم والكافيهات')
   const [customerDescription, setCustomerDescription] = useState('مطعم جديد يريد هوية واضحة وتغليف ولوحات وقوائم لزيادة المبيعات')
@@ -30,6 +38,7 @@ export default function AIWorkspacePage() {
         focus_area: 'generate',
       })
       setResult(response)
+      await refresh()
     } catch (err) {
       setError(err instanceof Error ? err.message : 'تعذر تشغيل المهمة.')
     } finally {
@@ -73,6 +82,7 @@ export default function AIWorkspacePage() {
               <div data-testid="workspace-result-decision"><span>Decision</span><strong>{result.recommended_decision ?? '—'}</strong></div>
               <div data-testid="workspace-result-confidence"><span>Confidence</span><strong>{result.confidence_score ?? 0}</strong></div>
               <div data-testid="workspace-result-summary"><span>Summary</span><strong>{result.market_summary ?? 'No summary yet'}</strong></div>
+              <div data-testid="workspace-result-process-state"><span>Process State</span><strong>{result.business_process?.state ?? 'idle'}</strong></div>
             </div>
           ) : (
             <p className="empty-copy" data-testid="workspace-empty-state">شغّل مهمة من النموذج لعرض النتيجة هنا.</p>

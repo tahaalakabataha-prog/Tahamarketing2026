@@ -3,6 +3,7 @@ import { api } from '../lib/api'
 import { Button } from '../components/ui/Button'
 import { Card } from '../components/ui/Card'
 import { DataTable } from '../components/ui/DataTable'
+import { usePlatformSummary } from '../context/platform-context'
 
 type RecommendationResponse = {
   recommendation_type: string
@@ -14,6 +15,7 @@ type RecommendationResponse = {
   recommended_next_actions: string[]
   priority_score: number
   confidence_score: number
+  business_process?: { process_id: string; run_id: string; name: string; state: string; completed_capabilities: string[]; failed_capabilities: string[]; execution_sequence: string[] }
 }
 
 const basePayload = {
@@ -29,6 +31,7 @@ const basePayload = {
 }
 
 export default function RecommendationsPage() {
+  const { refresh } = usePlatformSummary()
   const [result, setResult] = useState<RecommendationResponse | null>(null)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
@@ -39,6 +42,7 @@ export default function RecommendationsPage() {
       setError('')
       const response = await api.post<RecommendationResponse>('/recommendations/generate', basePayload)
       setResult(response)
+      await refresh()
     } catch (err) {
       setError(err instanceof Error ? err.message : 'تعذر توليد التوصيات.')
     } finally {
@@ -68,6 +72,7 @@ export default function RecommendationsPage() {
               <div data-testid="recommendations-decision"><span>Decision</span><strong>{result.recommended_decision}</strong></div>
               <div data-testid="recommendations-priority"><span>Priority</span><strong>{result.priority_score}</strong></div>
               <div data-testid="recommendations-confidence"><span>Confidence</span><strong>{result.confidence_score}</strong></div>
+              <div data-testid="recommendations-process-state"><span>Process State</span><strong>{result.business_process?.state ?? 'idle'}</strong></div>
             </div>
           ) : <p className="empty-copy" data-testid="recommendations-empty-state">شغّل التوصيات لعرض الملخص.</p>}
         </Card>

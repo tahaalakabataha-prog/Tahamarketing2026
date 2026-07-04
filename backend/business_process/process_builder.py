@@ -8,9 +8,6 @@ class ProcessBuilder:
         self.registry = registry
 
     def build_for_plan(self, execution_plan: ExecutionPlan) -> ProcessDefinition | None:
-        if len(execution_plan.required_capabilities) <= 1:
-            return None
-
         required = set(execution_plan.required_capabilities)
         matches = []
         for process in self.registry.list_processes():

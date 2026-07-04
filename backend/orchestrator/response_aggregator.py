@@ -14,6 +14,11 @@ class ResponseAggregator:
             metadata[service_key] = item["service_metadata"]
 
         primary_result = service_results[-1]["result"] if service_results else {}
+        if isinstance(primary_result, dict) and context.shared_state.get("business_process"):
+            primary_result = {
+                **primary_result,
+                "business_process": context.shared_state["business_process"],
+            }
         return {
             "context_id": context.context_id,
             "operation": context.operation,

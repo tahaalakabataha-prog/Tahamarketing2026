@@ -4,6 +4,7 @@ import { Button } from '../components/ui/Button'
 import { Card } from '../components/ui/Card'
 import { DataTable } from '../components/ui/DataTable'
 import { FieldGroup, TextArea, TextInput } from '../components/ui/FormField'
+import { usePlatformSummary } from '../context/platform-context'
 
 type CustomerResponse = {
   customer_segment: string
@@ -12,9 +13,11 @@ type CustomerResponse = {
   cross_sell: string[]
   risk_level: string
   customer_action_plan: string[]
+  business_process?: { process_id: string; run_id: string; name: string; state: string; completed_capabilities: string[]; failed_capabilities: string[]; execution_sequence: string[] }
 }
 
 export default function CustomerIntelligencePage() {
+  const { refresh } = usePlatformSummary()
   const [form, setForm] = useState({
     customer_description: 'شركة ناشئة تحتاج هوية بصرية ومطبوعات ولوحات لتحسين ظهورها',
     sector: 'الشركات',
@@ -36,6 +39,7 @@ export default function CustomerIntelligencePage() {
         needs: form.needs.split(',').map((item) => item.trim()).filter(Boolean),
       })
       setResult(response)
+      await refresh()
     } catch (err) {
       setError(err instanceof Error ? err.message : 'تعذر تنفيذ تحليل العميل.')
     } finally {
@@ -63,6 +67,7 @@ export default function CustomerIntelligencePage() {
               <div data-testid="customer-output-segment"><span>Segment</span><strong>{result.customer_segment}</strong></div>
               <div data-testid="customer-output-risk"><span>Risk</span><strong>{result.risk_level}</strong></div>
               <div data-testid="customer-output-confidence"><span>Confidence</span><strong>{result.confidence_score}</strong></div>
+              <div data-testid="customer-output-process-state"><span>Process State</span><strong>{result.business_process?.state ?? 'idle'}</strong></div>
             </div>
           ) : <p className="empty-copy" data-testid="customer-empty-state">شغّل التحليل لعرض النتائج.</p>}
         </Card>

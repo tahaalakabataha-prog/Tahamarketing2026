@@ -2,6 +2,7 @@ import re
 from functools import lru_cache
 from typing import Any, Dict, List, Tuple
 
+from business_process.process_response_models import BusinessProcessSummary
 from pydantic import BaseModel, Field
 
 from reasoning.reasoning_engine import ReasoningEngine
@@ -72,6 +73,7 @@ class CustomerAnalyzeResponse(BaseModel):
     core_intelligence_request_id: str
     selected_engines: List[str]
     selected_knowledge_files: List[str]
+    business_process: BusinessProcessSummary | None = None
 
 
 class CustomerIntelligenceService(BaseIntelligenceService):
