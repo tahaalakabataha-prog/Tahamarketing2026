@@ -39,6 +39,8 @@ from services.growth_models import (
 )
 from services.market_intelligence_service import MarketAnalyzeRequest, MarketAnalysisResponse
 from services.recommendation_service import RecommendationRequest, RecommendationResponse
+from unified_workspace.models import UnifiedWorkspaceRequest, UnifiedWorkspaceResponse
+from unified_workspace.pipeline import UnifiedRequestPipeline
 from workflows.customer_acquisition_workflow import CustomerAcquisitionWorkflow
 from workflows.growth_workflow import GrowthWorkflow
 from workflows.market_analysis_workflow import MarketAnalysisWorkflow
@@ -51,6 +53,7 @@ provider_manager = ProviderManager()
 ai_gateway = AIGateway(provider_manager=provider_manager)
 marketing_orchestrator = MarketingOrchestrator(engine)
 knowledge_management_service = KnowledgeManagementService(Path(__file__).resolve().parent.parent, engine)
+unified_request_pipeline = UnifiedRequestPipeline(marketing_orchestrator)
 customer_acquisition_workflow = CustomerAcquisitionWorkflow(marketing_orchestrator)
 market_analysis_workflow = MarketAnalysisWorkflow(marketing_orchestrator, "market_analysis", "/api/market/analyze", "market.analyze")
 market_opportunities_workflow = MarketAnalysisWorkflow(marketing_orchestrator, "market_opportunities", "/api/market/opportunities", "market.opportunities")
@@ -157,6 +160,11 @@ def knowledge_diagnostics() -> KnowledgeDiagnosticsResponse:
 @app.get("/api/knowledge/system-sync", response_model=KnowledgeSystemSyncResponse)
 def knowledge_system_sync() -> KnowledgeSystemSyncResponse:
     return knowledge_management_service.system_sync()
+
+
+@app.post("/api/workspace/unified-execute", response_model=UnifiedWorkspaceResponse)
+def unified_workspace_execute(payload: UnifiedWorkspaceRequest) -> UnifiedWorkspaceResponse:
+    return unified_request_pipeline.run(payload)
 
 
 @app.post("/api/core-intelligence/query", response_model=IntelligenceResponse)

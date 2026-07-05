@@ -1,4 +1,4 @@
-import { Bot, Lightbulb, Rocket, SearchCheck, Sparkles } from 'lucide-react'
+import { Bot, Lightbulb, Rocket, SearchCheck } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { api } from '../lib/api'
 import { Button } from '../components/ui/Button'
@@ -11,12 +11,24 @@ import { SkeletonBlock } from '../components/ui/SkeletonBlock'
 import { usePlatformSummary } from '../context/platform-context'
 
 type WorkspaceResult = {
-  growth_decision?: string
-  confidence_score?: number
-  module?: string
-  growth_summary?: string
-  unified_next_actions?: string[]
-  business_process?: { process_id: string; run_id: string; name: string; state: string; completed_capabilities: string[]; failed_capabilities: string[]; execution_sequence: string[] }
+  request_text: string
+  normalized_request: Record<string, unknown>
+  pipeline: { stages: string[]; selected_services: string[]; executed_services: string[]; primary_intent?: string; task_type?: string; reasoning?: string[] }
+  analysis: { customer_summary: string; market_summary: string; confidence: number }
+  recommendations: { decision: string; services: string[]; campaign: string[]; pricing: string[]; next_actions: string[]; confidence: number }
+  growth_plan: {
+    summary: string
+    decision: string
+    sales: { sales_summary?: string; sales_playbook?: string[]; pipeline_actions?: string[] }
+    campaign: { campaign_summary?: string; campaign_angles?: string[]; launch_sequence?: string[] }
+    content: { content_summary?: string; messaging_pillars?: string[]; content_plan?: string[] }
+    confidence: number
+  }
+  next_steps: string[]
+  executed_processes: Array<{ process_id: string; name: string; state: string; completed_capabilities: string[]; failed_capabilities: string[]; execution_sequence: string[] }>
+  service_results: Record<string, unknown>
+  business_process?: { process_id: string; run_id?: string; name: string; state: string; completed_capabilities: string[]; failed_capabilities: string[]; execution_sequence: string[] }
+  errors: Array<{ service_key: string; error_type: string; message: string }>
 }
 
 export default function AIWorkspacePage() {
@@ -44,8 +56,8 @@ export default function AIWorkspacePage() {
     try {
       setLoading(true)
       setError('')
-      const response = await api.post<WorkspaceResult>('/growth/execute', {
-        objective,
+      const response = await api.post<WorkspaceResult>('/workspace/unified-execute', {
+        request_text: objective,
         customer_description: customerDescription,
         sector,
         business_size: 'متوسط',
@@ -53,7 +65,6 @@ export default function AIWorkspacePage() {
         business_context: 'نستهدف افتتاح مشروع جديد وبناء ظهور قوي',
         current_offer: 'باقة مطاعم متكاملة',
         constraints: ['ميزانية محدودة', 'منافسة سعرية'],
-        focus_area: 'generate',
       })
       setResult(response)
       await refresh()
@@ -70,7 +81,7 @@ export default function AIWorkspacePage() {
         <div>
           <p className="eyebrow">AI Workspace</p>
           <h2 className="page-title">ابدأ من هنا وشغّل أهم العمليات بأقل عدد من الخطوات</h2>
-          <p className="page-description">مساحة العمل أصبحت نقطة البداية الرئيسية للمنصة: إدخال المهمة، اختيار أسرع إجراء، ومتابعة آخر نتيجة من نفس المكان.</p>
+          <p className="page-description">مساحة العمل أصبحت نقطة القيادة الرئيسية: تستقبل الطلب، تمرره عبر Pipeline موحد، ثم تعرض التحليل والتوصيات وخطة النمو والعمليات المنفذة كلها داخل نفس المساحة.</p>
         </div>
         <div className="hero-status" data-testid="workspace-hero-status">
           <StatusPill label="آخر عملية" value={recentProcess?.name ?? 'لا توجد تشغيلات بعد'} testId="workspace-hero-last-process" />
@@ -82,12 +93,7 @@ export default function AIWorkspacePage() {
 
       <div className="content-grid content-grid--two" data-testid="ai-workspace-grid">
         <Card title="ابدأ مهمة جديدة" subtitle="أدخل أقل قدر من المعلومات ثم شغّل المسار الموحد" testId="ai-workspace-form-card">
-          <SectionHeader
-            eyebrow="الخطوة 1"
-            title="ما الذي تريد إنجازه الآن؟"
-            description="اكتب الهدف والقطاع ووصفًا سريعًا للعميل، ثم دع مساحة العمل توجهك للنتيجة التالية."
-            testId="workspace-form-header"
-          />
+          <SectionHeader eyebrow="الخطوة 1" title="ما الطلب الذي تريد تشغيله الآن؟" description="اكتب الطلب مرة واحدة، وسيقوم الـ Unified Request Pipeline بتحليله واختيار القدرات والعملية المناسبة تلقائيًا." testId="workspace-form-header" />
           <div className="form-grid">
             <FieldGroup label="الهدف" testId="workspace-objective-field">
               <TextArea value={objective} onChange={(event) => setObjective(event.target.value)} rows={4} testId="workspace-objective-input" />
@@ -105,7 +111,7 @@ export default function AIWorkspacePage() {
           {error ? <p className="error-text" data-testid="workspace-error-text">{error}</p> : null}
         </Card>
 
-        <Card title="آخر نتيجة" subtitle="ملخص تنفيذي سريع من نفس مساحة العمل" testId="ai-workspace-result-card">
+        <Card title="الطلب الموحد" subtitle="النتيجة المجمعة من جميع القدرات المناسبة" testId="ai-workspace-result-card">
           {loading ? (
             <div className="skeleton-stack" data-testid="workspace-result-loading">
               <SkeletonBlock className="skeleton-block--lg" testId="workspace-loading-1" />
@@ -114,10 +120,10 @@ export default function AIWorkspacePage() {
             </div>
           ) : result ? (
             <div className="metric-list">
-              <div data-testid="workspace-result-type"><span>النوع</span><strong>{result.module ?? 'growth'}</strong></div>
-              <div data-testid="workspace-result-decision"><span>القرار</span><strong>{result.growth_decision ?? '—'}</strong></div>
-              <div data-testid="workspace-result-confidence"><span>الثقة</span><strong>{result.confidence_score ?? 0}</strong></div>
-              <div data-testid="workspace-result-summary"><span>الملخص</span><strong>{result.growth_summary ?? 'لا يوجد ملخص بعد'}</strong></div>
+              <div data-testid="workspace-result-type"><span>النية الرئيسية</span><strong>{result.pipeline.primary_intent ?? '—'}</strong></div>
+              <div data-testid="workspace-result-decision"><span>قرار التوصية</span><strong>{result.recommendations.decision ?? '—'}</strong></div>
+              <div data-testid="workspace-result-confidence"><span>ثقة التحليل</span><strong>{result.analysis.confidence ?? 0}</strong></div>
+              <div data-testid="workspace-result-summary"><span>ملخص النمو</span><strong>{result.growth_plan.summary ?? 'لا يوجد ملخص بعد'}</strong></div>
               <div data-testid="workspace-result-process-state"><span>حالة العملية</span><strong>{result.business_process?.state ?? 'idle'}</strong></div>
             </div>
           ) : (
@@ -132,10 +138,10 @@ export default function AIWorkspacePage() {
           )}
         </Card>
 
-        {result?.unified_next_actions?.length ? (
-          <Card title="الخطوات التالية" subtitle="إجراءات مقترحة مباشرة بعد تشغيل المهمة" testId="workspace-growth-actions-card">
+        {result?.next_steps?.length ? (
+          <Card title="الخطوات التالية" subtitle="إجراءات موحدة بعد تنفيذ الطلب" testId="workspace-growth-actions-card">
             <div className="pill-list" data-testid="workspace-growth-actions-list">
-              {result.unified_next_actions.map((item, index) => (
+              {result.next_steps.map((item, index) => (
                 <span key={`${item}-${index}`} className="data-pill" data-testid={`workspace-growth-action-${index}`}>{item}</span>
               ))}
             </div>
@@ -149,6 +155,49 @@ export default function AIWorkspacePage() {
             </div>
           </Card>
         )}
+
+        {result ? (
+          <>
+            <Card title="التحليل" subtitle="تحليل العميل والسوق في نفس المساحة" testId="workspace-analysis-card">
+              <div className="metric-list">
+                <div data-testid="workspace-analysis-customer"><span>تحليل العميل</span><strong>{result.analysis.customer_summary}</strong></div>
+                <div data-testid="workspace-analysis-market"><span>تحليل السوق</span><strong>{result.analysis.market_summary}</strong></div>
+                <div data-testid="workspace-analysis-task-type"><span>نوع المهمة</span><strong>{result.pipeline.task_type ?? '—'}</strong></div>
+              </div>
+            </Card>
+
+            <Card title="التوصيات" subtitle="قرار موحد مع الخدمات والحملة والتسعير" testId="workspace-recommendations-card">
+              <div className="pill-list" data-testid="workspace-recommendations-pills">
+                {[...result.recommendations.services, ...result.recommendations.campaign, ...result.recommendations.pricing].slice(0, 8).map((item, index) => (
+                  <span key={`${item}-${index}`} className="data-pill" data-testid={`workspace-recommendation-pill-${index}`}>{item}</span>
+                ))}
+              </div>
+            </Card>
+
+            <Card title="خطة النمو" subtitle="مخرجات Growth Workflow داخل Workspace نفسه" testId="workspace-growth-plan-card">
+              <div className="metric-list">
+                <div data-testid="workspace-growth-plan-decision"><span>قرار النمو</span><strong>{result.growth_plan.decision}</strong></div>
+                <div data-testid="workspace-growth-plan-sales"><span>المبيعات</span><strong>{result.growth_plan.sales.sales_summary ?? '—'}</strong></div>
+                <div data-testid="workspace-growth-plan-campaign"><span>الحملة</span><strong>{result.growth_plan.campaign.campaign_summary ?? '—'}</strong></div>
+                <div data-testid="workspace-growth-plan-content"><span>المحتوى</span><strong>{result.growth_plan.content.content_summary ?? '—'}</strong></div>
+              </div>
+            </Card>
+
+            <Card title="العمليات المنفذة" subtitle="ما الذي شغّله الـ Pipeline فعليًا؟" testId="workspace-executed-processes-card">
+              <div className="route-readiness-list">
+                {result.executed_processes.map((item, index) => (
+                  <div key={`${item.process_id}-${index}`} className="route-readiness-item" data-testid={`workspace-executed-process-${index}`}>
+                    <div>
+                      <span>{item.name}</span>
+                      <small>{item.execution_sequence.join(' → ')}</small>
+                    </div>
+                    <strong>{item.state}</strong>
+                  </div>
+                ))}
+              </div>
+            </Card>
+          </>
+        ) : null}
       </div>
     </div>
   )

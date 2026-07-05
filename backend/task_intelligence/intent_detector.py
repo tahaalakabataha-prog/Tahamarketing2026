@@ -83,6 +83,8 @@ class IntentDetector:
         )
 
     def _fallback_intent_from_payload(self, payload: Dict[str, Any]) -> str:
+        if "request_text" in payload:
+            return "growth_execute"
         if "customer_description" in payload:
             return "customer_analysis"
         if "sector" in payload and "objective" in payload:

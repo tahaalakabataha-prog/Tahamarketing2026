@@ -27,6 +27,7 @@ class ResponseAggregator:
             "executed_services": context.executed_services,
             "shared_context": {
                 "shared_knowledge": context.shared_knowledge,
+                "execution_plan": context.execution_plan.model_dump() if context.execution_plan and hasattr(context.execution_plan, "model_dump") else {},
                 **context.shared_state,
             },
             "services": services_payload,
