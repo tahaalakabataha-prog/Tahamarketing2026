@@ -17,8 +17,9 @@ export default function App() {
       <BrowserRouter>
         <Routes>
           <Route path="/" element={<AppShell />}>
-            <Route index element={<DashboardPage />} />
+            <Route index element={<AIWorkspacePage />} />
             <Route path="ai-workspace" element={<AIWorkspacePage />} />
+            <Route path="dashboard" element={<DashboardPage />} />
             <Route path="customer-intelligence" element={<CustomerIntelligencePage />} />
             <Route path="market-intelligence" element={<MarketIntelligencePage />} />
             <Route path="recommendations" element={<RecommendationsPage />} />
