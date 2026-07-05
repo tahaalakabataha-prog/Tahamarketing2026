@@ -2,7 +2,6 @@ import {
   Bot,
   BrainCircuit,
   Cpu,
-  Database,
   FolderKanban,
   Lightbulb,
   LayoutPanelTop,

@@ -1,4 +1,4 @@
-import { Activity, ArrowLeft, BrainCircuit, Cpu, Database, FileText, Lightbulb, PlayCircle, ShieldCheck } from 'lucide-react'
+import { Activity, ArrowLeft, BrainCircuit, Cpu, Database, FileText, Lightbulb, PlayCircle } from 'lucide-react'
 import { NavLink } from 'react-router-dom'
 import { usePlatformSummary } from '../context/platform-context'
 import { uiTerminology } from '../lib/ui-terminology'
@@ -12,7 +12,7 @@ import { StatusBadge } from '../components/ui/StatusBadge'
 
 export default function DashboardPage() {
   const { loading, error, health, providers, catalog, processOverview, knowledgeOverview } = usePlatformSummary() as any
-  const activeProviders = providers.filter((provider) => provider.enabled).length
+  const activeProviders = providers.filter((provider: any) => provider.enabled).length
   const engines = catalog?.engines ?? []
   const processes = processOverview?.processes ?? []
   const completedProcesses = processOverview?.status_counts.completed ?? 0
@@ -104,8 +104,8 @@ export default function DashboardPage() {
           {error ? <p className="error-text" data-testid="dashboard-error-text">{error}</p> : null}
           <div className="metric-list">
             <div data-testid="dashboard-metric-active-providers"><span>مزودات مفعلة</span><strong>{activeProviders}</strong></div>
-            <div data-testid="dashboard-metric-default-provider"><span>المزود الافتراضي</span><strong>{providers.find((item) => item.default_provider)?.provider_id ?? 'غير محدد'}</strong></div>
-            <div data-testid="dashboard-metric-engines"><span>المحركات المسجلة</span><strong>{engines.map((item) => item.engine_id).slice(0, 4).join(' · ') || 'لا توجد بيانات'}</strong></div>
+            <div data-testid="dashboard-metric-default-provider"><span>المزود الافتراضي</span><strong>{providers.find((item: any) => item.default_provider)?.provider_id ?? 'غير محدد'}</strong></div>
+            <div data-testid="dashboard-metric-engines"><span>المحركات المسجلة</span><strong>{engines.map((item: any) => item.engine_id).slice(0, 4).join(' · ') || 'لا توجد بيانات'}</strong></div>
             <div data-testid="dashboard-metric-system-health"><span>صحة النظام</span><strong>{health?.status ?? 'غير معروف'}</strong></div>
           </div>
         </Card>
