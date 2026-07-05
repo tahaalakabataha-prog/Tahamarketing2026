@@ -14,12 +14,12 @@ export function AppShell() {
   const { notifications, processOverview, knowledgeOverview } = usePlatformSummary() as any
 
   const breadcrumbs = useMemo(() => {
-    const current = appRoutes.find((route) => route.path === location.pathname)
-    return ['المنصة', current?.name ?? 'مساحة العمل']
+    const current = appRoutes.find((route) => location.pathname === route.path || location.pathname.startsWith(`${route.path}/`))
+    return ['نظام التشغيل', current?.name ?? 'مساحة العمل']
   }, [location.pathname])
 
   const highlightedQuickActions = useMemo(
-    () => primaryQuickActions.map((action, index) => ({ ...action, description: index === 0 ? 'ابدأ من هنا ثم انتقل للخطوة التالية' : index === 1 ? 'شغّل الخطة الأكثر استخدامًا بنقرة واحدة' : 'اختصار مباشر للمهام اليومية', testId: `shell-quick-action-${index}` })),
+    () => primaryQuickActions.map((action, index) => ({ ...action, description: index === 0 ? 'ابدأ من هنا ثم انتقل وفق رحلة العمل اليومية' : index === 1 ? 'الوصول المباشر إلى مخرجات النمو والتوصيات' : index === 2 ? 'ابدأ بفهم العميل قبل أي قرار' : index === 3 ? 'انتقل إلى قراءة السوق والفرص' : 'كل التحكم الإداري من مكان واحد', testId: `shell-quick-action-${index}` })),
     [],
   )
 
@@ -35,7 +35,7 @@ export function AppShell() {
           <div className="brand-mark" data-testid="brand-mark">TM</div>
           <div>
             <p className="eyebrow">Taha Marketing Brain</p>
-            <h1 className="brand-title" data-testid="brand-title">مساحة تشغيل المنصة</h1>
+            <h1 className="brand-title" data-testid="brand-title">نظام تشغيل ذكاء الأعمال والتسويق</h1>
           </div>
         </div>
 
@@ -43,7 +43,7 @@ export function AppShell() {
           <div className="sidebar-focus-card__icon"><Compass size={18} strokeWidth={1.5} /></div>
           <div>
             <strong data-testid="sidebar-focus-title">ابدأ من مساحة العمل</strong>
-            <p data-testid="sidebar-focus-description">نقطة الدخول الرئيسية لتقليل الخطوات والوصول السريع للعمليات الأساسية.</p>
+            <p data-testid="sidebar-focus-description">المنصة الآن منظّمة حسب رحلة الاستخدام: بدءًا من الطلب، ثم التحليل، ثم العمليات، ثم التحكم الإداري.</p>
           </div>
         </div>
 
@@ -53,15 +53,22 @@ export function AppShell() {
             return (
               <NavLink
                 key={route.path}
-                to={route.path}
-                className={({ isActive }) => `nav-link ${isActive ? 'nav-link--active' : ''}`}
-                data-testid={`nav-link-${route.path === '/' ? 'ai-workspace' : route.path.replace('/', '')}`}
+                to={route.children?.[0]?.path ?? route.path}
+                className={() => `nav-link ${location.pathname === route.path || location.pathname.startsWith(`${route.path}/`) ? 'nav-link--active' : ''}`}
+                data-testid={`nav-link-${route.path === '/' ? 'ai-workspace' : route.path.replace('/', '').replace('/', '-')}`}
                 onClick={() => setMobileNavOpen(false)}
               >
                 <Icon size={18} strokeWidth={1.5} />
                 <div>
                   <span>{route.name}</span>
                   <small>{route.description}</small>
+                  {route.children?.length ? (
+                    <div className="nav-link__children" data-testid={`nav-link-children-${route.path.replace('/', '').replace('/', '-') || 'root'}`}>
+                      {route.children.map((child) => (
+                        <span key={child.path}>{child.name}</span>
+                      ))}
+                    </div>
+                  ) : null}
                 </div>
               </NavLink>
             )
@@ -74,7 +81,7 @@ export function AppShell() {
             {primaryQuickActions.map((action) => {
               const Icon = action.icon
               return (
-                <NavLink key={action.path} to={action.path} className="quick-action" data-testid={`quick-action-${action.path === '/' ? 'ai-workspace' : action.path.replace('/', '')}`}>
+                <NavLink key={action.path} to={action.path} className="quick-action" data-testid={`quick-action-${action.path === '/' ? 'ai-workspace' : action.path.replaceAll('/', '-')}`}>
                   <Icon size={16} strokeWidth={1.5} />
                   <span>{action.title}</span>
                 </NavLink>

@@ -42,23 +42,24 @@ export default function ProvidersPage() {
     <div className="page-stack" data-testid="providers-page">
       <section className="page-hero" data-testid="providers-hero">
         <div>
-          <p className="eyebrow">AI Providers</p>
-          <h2 className="page-title">إدارة المزودات الحالية من الـ Backend</h2>
+          <p className="eyebrow">مزودو الذكاء</p>
+          <h2 className="page-title">أدر مزودي الذكاء من داخل مركز التحكم</h2>
+          <p className="page-description">تم نقل مزودي الذكاء إلى مركز التحكم حتى تبقى إدارة النظام في مكان واحد بدل التوزيع على صفحات منفصلة.</p>
         </div>
-        <Button variant="secondary" onClick={fetchProviders} data-testid="providers-refresh-button">{loading ? 'Refreshing...' : 'Refresh Providers'}</Button>
+        <Button variant="secondary" onClick={fetchProviders} data-testid="providers-refresh-button">{loading ? 'جارٍ التحديث...' : 'تحديث القائمة'}</Button>
       </section>
       {error ? <p className="error-text" data-testid="providers-error-text">{error}</p> : null}
-      <Card title="Providers Table" subtitle="مرتبطة بـ API المزودات الحالية" testId="providers-table-card">
+      <Card title="سجل المزودات" subtitle="مرتبط مباشرة بـ API المزودات الحالية" testId="providers-table-card">
         <DataTable
           testId="providers-table"
           rows={providers}
           columns={[
-            { key: 'name', label: 'Provider', render: (row) => row.name },
-            { key: 'type', label: 'Type', render: (row) => row.type },
-            { key: 'capabilities', label: 'Capabilities', render: (row) => row.supported_capabilities.join(', ') || '—' },
-            { key: 'priority', label: 'Priority', render: (row) => row.priority },
-            { key: 'status', label: 'Status', render: (row) => <StatusBadge label={row.status} tone={row.enabled ? 'active' : 'pending'} testId={`provider-status-${row.provider_id}`} /> },
-            { key: 'default', label: 'Default', render: (row) => row.default_provider ? 'Yes' : 'No' },
+            { key: 'name', label: 'المزود', render: (row) => row.name },
+            { key: 'type', label: 'النوع', render: (row) => row.type },
+            { key: 'capabilities', label: 'القدرات', render: (row) => row.supported_capabilities.join(', ') || '—' },
+            { key: 'priority', label: 'الأولوية', render: (row) => row.priority },
+            { key: 'status', label: 'الحالة', render: (row) => <StatusBadge label={row.status} tone={row.enabled ? 'active' : 'pending'} testId={`provider-status-${row.provider_id}`} /> },
+            { key: 'default', label: 'الافتراضي', render: (row) => row.default_provider ? 'نعم' : 'لا' },
           ]}
         />
       </Card>

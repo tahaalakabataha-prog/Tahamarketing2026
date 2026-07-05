@@ -42,9 +42,9 @@ export default function AIWorkspacePage() {
 
   const suggestedActions = useMemo(
     () => [
-      { title: 'تشغيل خطة نمو موحدة', description: 'ابدأ بأكثر مسار استخدامًا لبناء قرار سريع.', path: '/recommendations', icon: Rocket, testId: 'workspace-primary-action-growth' },
-      { title: 'تحليل عميل جديد', description: 'إذا كان لديك عميل أو فرصة جديدة فابدأ من هنا.', path: '/customer-intelligence', icon: SearchCheck, testId: 'workspace-primary-action-customer' },
-      { title: 'مراجعة المعرفة', description: 'تحقق من التكرارات أو الفجوات قبل تشغيل عمليات جديدة.', path: '/knowledge', icon: Lightbulb, testId: 'workspace-primary-action-knowledge' },
+      { title: 'تشغيل خطة نمو موحدة', description: 'ابدأ بأكثر مسار استخدامًا لبناء قرار سريع.', path: '/intelligence/growth', icon: Rocket, testId: 'workspace-primary-action-growth' },
+      { title: 'تحليل عميل جديد', description: 'إذا كان لديك عميل أو فرصة جديدة فابدأ من هنا.', path: '/intelligence/customers', icon: SearchCheck, testId: 'workspace-primary-action-customer' },
+      { title: 'مراجعة المعرفة', description: 'تحقق من التكرارات أو الفجوات قبل تشغيل عمليات جديدة.', path: '/operations/knowledge', icon: Lightbulb, testId: 'workspace-primary-action-knowledge' },
     ],
     [],
   )
@@ -79,7 +79,7 @@ export default function AIWorkspacePage() {
     <div className="page-stack" data-testid="ai-workspace-page">
       <section className="page-hero" data-testid="ai-workspace-hero">
         <div>
-          <p className="eyebrow">AI Workspace</p>
+          <p className="eyebrow">مساحة العمل</p>
           <h2 className="page-title">ابدأ من هنا وشغّل أهم العمليات بأقل عدد من الخطوات</h2>
           <p className="page-description">مساحة العمل أصبحت نقطة القيادة الرئيسية: تستقبل الطلب، تمرره عبر Pipeline موحد، ثم تعرض التحليل والتوصيات وخطة النمو والعمليات المنفذة كلها داخل نفس المساحة.</p>
         </div>

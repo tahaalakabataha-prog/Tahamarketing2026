@@ -20,9 +20,9 @@ export default function DashboardPage() {
   const recentRecommendationProcess = processes.find((item: any) => item.process_id === 'growth_workflow_process' || item.process_id === 'recommendation_process')
   const knowledgeSummary = knowledgeOverview?.summary ?? {}
   const actionItems = [
-    { title: 'ابدأ من AI Workspace', description: 'أسرع نقطة دخول لتقليل عدد الخطوات والوصول للنتيجة.', path: '/', icon: PlayCircle, testId: 'dashboard-action-workspace' },
-    { title: 'راجع آخر توصية', description: recentRecommendationProcess?.last_run ? 'توجد توصية حديثة يمكنك البناء عليها.' : 'لا توجد توصية حديثة، شغّل خطة جديدة.', path: '/recommendations', icon: Lightbulb, testId: 'dashboard-action-recommendation' },
-    { title: 'نظّف المعرفة عند الحاجة', description: `${knowledgeSummary.duplicates ?? 0} تكرارات و${knowledgeSummary.orphans ?? 0} عناصر غير مرتبطة تحتاج مراجعة.`, path: '/knowledge', icon: FileText, testId: 'dashboard-action-knowledge' },
+    { title: 'ابدأ من مساحة العمل', description: 'أسرع نقطة دخول لتقليل عدد الخطوات والوصول للنتيجة.', path: '/', icon: PlayCircle, testId: 'dashboard-action-workspace' },
+    { title: 'راجع آخر توصية', description: recentRecommendationProcess?.last_run ? 'توجد توصية حديثة يمكنك البناء عليها.' : 'لا توجد توصية حديثة، شغّل خطة جديدة.', path: '/intelligence/growth', icon: Lightbulb, testId: 'dashboard-action-recommendation' },
+    { title: 'نظّف المعرفة عند الحاجة', description: `${knowledgeSummary.duplicates ?? 0} تكرارات و${knowledgeSummary.orphans ?? 0} عناصر غير مرتبطة تحتاج مراجعة.`, path: '/operations/knowledge', icon: FileText, testId: 'dashboard-action-knowledge' },
   ]
 
   return (
@@ -86,7 +86,7 @@ export default function DashboardPage() {
               ))}
             </div>
           ) : (
-            <EmptyState icon={PlayCircle} title="لا توجد عمليات حديثة" description="ابدأ من AI Workspace أو صفحة التوصيات لتظهر آخر التشغيلات هنا تلقائيًا." testId="dashboard-processes-empty-state" />
+            <EmptyState icon={PlayCircle} title="لا توجد عمليات حديثة" description="ابدأ من مساحة العمل أو من قسم النمو والتوصيات لتظهر آخر التشغيلات هنا تلقائيًا." testId="dashboard-processes-empty-state" />
           )}
         </Card>
 

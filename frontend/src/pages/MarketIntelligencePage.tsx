@@ -53,38 +53,38 @@ export default function MarketIntelligencePage() {
 
   return (
     <div className="page-stack" data-testid="market-intelligence-page">
-      <section className="page-hero"><div><p className="eyebrow">Market Intelligence</p><h2 className="page-title">قراءة السوق والفرص من داخل المنصة</h2></div></section>
+      <section className="page-hero"><div><p className="eyebrow">ذكاء السوق</p><h2 className="page-title">اقرأ السوق قبل التوسع أو إطلاق أي مبادرة</h2><p className="page-description">هذا القسم يجمع قراءة السوق والفرص والتهديدات والتسعير في تجربة واحدة مناسبة لاتخاذ القرار.</p></div></section>
       {error ? <p className="error-text" data-testid="market-error-text">{error}</p> : null}
       <div className="content-grid content-grid--two">
-        <Card title="Market Query" subtitle="موصول بـ API تحليل السوق" testId="market-query-card">
+        <Card title="سؤال السوق" subtitle="صياغة واضحة للمطلوب قبل تشغيل التحليل" testId="market-query-card">
           <div className="form-grid">
-            <FieldGroup label="Objective" testId="market-objective-field"><TextArea rows={4} value={form.objective} onChange={(event) => setForm({ ...form, objective: event.target.value })} testId="market-objective-input" /></FieldGroup>
-            <FieldGroup label="Sector" testId="market-sector-field"><TextInput value={form.sector} onChange={(event) => setForm({ ...form, sector: event.target.value })} testId="market-sector-input" /></FieldGroup>
-            <FieldGroup label="Business Context" testId="market-context-field"><TextArea rows={3} value={form.business_context} onChange={(event) => setForm({ ...form, business_context: event.target.value })} testId="market-context-input" /></FieldGroup>
-            <FieldGroup label="Current Offer" testId="market-offer-field"><TextInput value={form.current_offer} onChange={(event) => setForm({ ...form, current_offer: event.target.value })} testId="market-offer-input" /></FieldGroup>
+            <FieldGroup label="الهدف" testId="market-objective-field"><TextArea rows={4} value={form.objective} onChange={(event) => setForm({ ...form, objective: event.target.value })} testId="market-objective-input" /></FieldGroup>
+            <FieldGroup label="القطاع" testId="market-sector-field"><TextInput value={form.sector} onChange={(event) => setForm({ ...form, sector: event.target.value })} testId="market-sector-input" /></FieldGroup>
+            <FieldGroup label="السياق التجاري" testId="market-context-field"><TextArea rows={3} value={form.business_context} onChange={(event) => setForm({ ...form, business_context: event.target.value })} testId="market-context-input" /></FieldGroup>
+            <FieldGroup label="العرض الحالي" testId="market-offer-field"><TextInput value={form.current_offer} onChange={(event) => setForm({ ...form, current_offer: event.target.value })} testId="market-offer-input" /></FieldGroup>
           </div>
-          <div className="button-row"><Button onClick={runAnalysis} disabled={loading} data-testid="market-run-analysis-button">{loading ? 'Running...' : 'Analyze Market'}</Button></div>
+          <div className="button-row"><Button onClick={runAnalysis} disabled={loading} data-testid="market-run-analysis-button">{loading ? 'جارٍ التحليل...' : 'حلّل السوق'}</Button></div>
         </Card>
-        <Card title="Decision Snapshot" subtitle="القرار السوقي الحالي" testId="market-decision-card">
+        <Card title="ملخص القرار" subtitle="النتيجة السوقية الحالية في صيغة قابلة للتنفيذ" testId="market-decision-card">
           {result ? (
             <div className="metric-list">
-              <div data-testid="market-analysis-type"><span>Type</span><strong>{result.analysis_type}</strong></div>
-              <div data-testid="market-decision"><span>Decision</span><strong>{result.recommended_decision}</strong></div>
-              <div data-testid="market-confidence"><span>Confidence</span><strong>{result.confidence_score}</strong></div>
-              <div data-testid="market-process-state"><span>Process State</span><strong>{result.business_process?.state ?? 'idle'}</strong></div>
+              <div data-testid="market-analysis-type"><span>نوع التحليل</span><strong>{result.analysis_type}</strong></div>
+              <div data-testid="market-decision"><span>القرار</span><strong>{result.recommended_decision}</strong></div>
+              <div data-testid="market-confidence"><span>الثقة</span><strong>{result.confidence_score}</strong></div>
+              <div data-testid="market-process-state"><span>حالة العملية</span><strong>{result.business_process?.state ?? 'idle'}</strong></div>
             </div>
           ) : <p className="empty-copy" data-testid="market-empty-state">شغّل التحليل لعرض القرار.</p>}
         </Card>
       </div>
       {result ? (
-        <Card title="Opportunities & Threats" subtitle="مخرجات السوق القابلة للقراءة" testId="market-opportunities-table-card">
+        <Card title="الفرص والتهديدات" subtitle="مخرجات السوق القابلة للقراءة واتخاذ القرار" testId="market-opportunities-table-card">
           <DataTable
             testId="market-opportunities-table"
             rows={result.opportunities.map((opportunity, index) => ({ opportunity, threat: result.threats[index] ?? '—', pricing: result.pricing_recommendations[index] ?? '—' }))}
             columns={[
-              { key: 'opportunity', label: 'Opportunity', render: (row) => row.opportunity },
-              { key: 'threat', label: 'Threat', render: (row) => row.threat },
-              { key: 'pricing', label: 'Pricing', render: (row) => row.pricing },
+              { key: 'opportunity', label: 'الفرصة', render: (row) => row.opportunity },
+              { key: 'threat', label: 'التهديد', render: (row) => row.threat },
+              { key: 'pricing', label: 'التسعير', render: (row) => row.pricing },
             ]}
           />
         </Card>

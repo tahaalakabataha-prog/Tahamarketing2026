@@ -67,30 +67,30 @@ export default function RecommendationsPage() {
     <div className="page-stack" data-testid="recommendations-page">
       <section className="page-hero" data-testid="recommendations-hero">
         <div>
-          <p className="eyebrow">Recommendations</p>
-          <h2 className="page-title">توصيات النمو الموحدة فوق العميل والسوق والمبيعات</h2>
-          <p className="page-description">هذه الصفحة تعرض Growth Module كطبقة تنفيذ موحدة فوق القدرات الحالية.</p>
+          <p className="eyebrow">النمو والتوصيات</p>
+          <h2 className="page-title">حوّل التحليل إلى خطة نمو قابلة للتنفيذ</h2>
+          <p className="page-description">تم دمج التوصيات ومخرجات النمو في تجربة واحدة حتى ينتقل المستخدم من الفهم إلى القرار دون ازدحام أو تنقلات غير ضرورية.</p>
         </div>
         <Button onClick={runRecommendations} disabled={loading} data-testid="recommendations-run-button">
-          {loading ? 'Generating...' : 'Generate Growth Plan'}
+          {loading ? 'جارٍ التوليد...' : 'أنشئ خطة النمو'}
         </Button>
       </section>
       {error ? <p className="error-text" data-testid="recommendations-error-text">{error}</p> : null}
 
       <div className="content-grid content-grid--two">
-        <Card title="Recommendation Snapshot" subtitle="مخرجات API التوصيات" testId="recommendations-snapshot-card">
+        <Card title="ملخص الخطة" subtitle="أهم المخرجات التنفيذية في لقطة واحدة" testId="recommendations-snapshot-card">
           {result ? (
             <div className="metric-list">
-              <div data-testid="recommendations-type"><span>Type</span><strong>{result.module}</strong></div>
-              <div data-testid="recommendations-decision"><span>Decision</span><strong>{result.growth_decision}</strong></div>
-              <div data-testid="recommendations-priority"><span>Priority</span><strong>{result.priority_score}</strong></div>
-              <div data-testid="recommendations-confidence"><span>Confidence</span><strong>{result.confidence_score}</strong></div>
-              <div data-testid="recommendations-process-state"><span>Process State</span><strong>{result.business_process?.state ?? 'idle'}</strong></div>
+              <div data-testid="recommendations-type"><span>الوحدة</span><strong>{result.module}</strong></div>
+              <div data-testid="recommendations-decision"><span>القرار</span><strong>{result.growth_decision}</strong></div>
+              <div data-testid="recommendations-priority"><span>الأولوية</span><strong>{result.priority_score}</strong></div>
+              <div data-testid="recommendations-confidence"><span>الثقة</span><strong>{result.confidence_score}</strong></div>
+              <div data-testid="recommendations-process-state"><span>حالة العملية</span><strong>{result.business_process?.state ?? 'idle'}</strong></div>
             </div>
           ) : <p className="empty-copy" data-testid="recommendations-empty-state">شغّل التوصيات لعرض الملخص.</p>}
         </Card>
 
-        <Card title="Communication & Campaign" subtitle="لغة التنفيذ والحملة المقترحة" testId="recommendations-campaign-card">
+        <Card title="الحملة والرسائل" subtitle="لغة التنفيذ والتواصل المقترحة" testId="recommendations-campaign-card">
           {result ? (
             <div className="pill-list" data-testid="recommendations-campaign-list">
               {[...result.campaign.campaign_angles, ...result.content.messaging_pillars].map((item, index) => (
@@ -102,7 +102,7 @@ export default function RecommendationsPage() {
       </div>
 
       {result ? (
-        <Card title="Growth Matrix" subtitle="المبيعات + الحملة + المحتوى + الخطوة التالية" testId="recommendations-matrix-card">
+        <Card title="مصفوفة التنفيذ" subtitle="المبيعات والحملة والمحتوى والخطوة التالية في جدول واحد" testId="recommendations-matrix-card">
           <DataTable
             testId="recommendations-matrix-table"
             rows={result.sales.sales_playbook.map((service, index) => ({
@@ -112,10 +112,10 @@ export default function RecommendationsPage() {
               nextAction: result.unified_next_actions[index] ?? '—',
             }))}
             columns={[
-              { key: 'service', label: 'Sales Play', render: (row) => row.service },
-              { key: 'campaign', label: 'Campaign Step', render: (row) => row.campaign },
-              { key: 'content', label: 'Content Plan', render: (row) => row.content },
-              { key: 'nextAction', label: 'Next Action', render: (row) => row.nextAction },
+              { key: 'service', label: 'المسار البيعي', render: (row) => row.service },
+              { key: 'campaign', label: 'خطوة الحملة', render: (row) => row.campaign },
+              { key: 'content', label: 'خطة المحتوى', render: (row) => row.content },
+              { key: 'nextAction', label: 'الخطوة التالية', render: (row) => row.nextAction },
             ]}
           />
         </Card>

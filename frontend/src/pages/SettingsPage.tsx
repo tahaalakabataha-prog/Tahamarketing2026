@@ -2,14 +2,14 @@ import { usePlatformSummary } from '../context/platform-context'
 import { Card } from '../components/ui/Card'
 
 export default function SettingsPage() {
-  const { health, providers, catalog } = usePlatformSummary()
+  const { health, providers, catalog, knowledgeOverview, processOverview } = usePlatformSummary() as any
   return (
     <div className="page-stack" data-testid="settings-page">
-      <section className="page-hero" data-testid="settings-hero"><div><p className="eyebrow">Settings</p><h2 className="page-title">إعدادات المنصة والاعتمادات العامة</h2></div></section>
+      <section className="page-hero" data-testid="settings-hero"><div><p className="eyebrow">نظرة عامة</p><h2 className="page-title">ملخص الإدراة والتحكم من مركز واحد</h2><p className="page-description">هذه الصفحة تمثل الواجهة الموحّدة لمتابعة حالة النظام والمزودات والمعرفة والعمليات، بدل تشتيت الإدارة بين صفحات متعددة.</p></div></section>
       <div className="content-grid content-grid--three">
-        <Card title="System" subtitle="وضع الخلفية الحالي" testId="settings-system-card"><div className="metric-list"><div data-testid="settings-system-health"><span>Health</span><strong>{health?.status ?? 'Unknown'}</strong></div><div data-testid="settings-system-service"><span>Service</span><strong>{health?.service ?? '—'}</strong></div></div></Card>
-        <Card title="Providers" subtitle="ملخص سريع" testId="settings-providers-card"><div className="metric-list"><div data-testid="settings-providers-total"><span>Total</span><strong>{providers.length}</strong></div><div data-testid="settings-providers-default"><span>Default</span><strong>{providers.find((item) => item.default_provider)?.name ?? '—'}</strong></div></div></Card>
-        <Card title="Knowledge" subtitle="فهرسة المنصة" testId="settings-knowledge-card"><div className="metric-list"><div data-testid="settings-knowledge-files"><span>Files</span><strong>{catalog?.knowledge_files.length ?? 0}</strong></div><div data-testid="settings-knowledge-engines"><span>Engines</span><strong>{catalog?.engines.length ?? 0}</strong></div></div></Card>
+        <Card title="حالة النظام" subtitle="وضع الخلفية الحالي" testId="settings-system-card"><div className="metric-list"><div data-testid="settings-system-health"><span>الصحة</span><strong>{health?.status ?? 'غير معروف'}</strong></div><div data-testid="settings-system-service"><span>الخدمة</span><strong>{health?.service ?? '—'}</strong></div><div data-testid="settings-processes-total"><span>العمليات</span><strong>{processOverview?.total_processes ?? 0}</strong></div></div></Card>
+        <Card title="المزودات" subtitle="ملخص الإدارة الحالية" testId="settings-providers-card"><div className="metric-list"><div data-testid="settings-providers-total"><span>الإجمالي</span><strong>{providers.length}</strong></div><div data-testid="settings-providers-default"><span>الافتراضي</span><strong>{providers.find((item) => item.default_provider)?.name ?? '—'}</strong></div></div></Card>
+        <Card title="المعرفة" subtitle="ملخص جودة المعرفة والفهرسة" testId="settings-knowledge-card"><div className="metric-list"><div data-testid="settings-knowledge-files"><span>الملفات</span><strong>{catalog?.knowledge_files.length ?? 0}</strong></div><div data-testid="settings-knowledge-engines"><span>المحركات</span><strong>{catalog?.engines.length ?? 0}</strong></div><div data-testid="settings-knowledge-total"><span>العناصر</span><strong>{knowledgeOverview?.summary?.total ?? 0}</strong></div></div></Card>
       </div>
     </div>
   )

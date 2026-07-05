@@ -137,9 +137,9 @@ export default function KnowledgePage() {
     <div className="page-stack" data-testid="knowledge-page">
       <section className="page-hero" data-testid="knowledge-hero">
         <div>
-          <p className="eyebrow">Knowledge</p>
-          <h2 className="page-title">إدارة المعرفة من داخل المنصة</h2>
-          <p className="page-description">إنشاء وتعديل وأرشفة وحذف والبحث في المعرفة مع كشف التكرارات والتعارضات والعناصر غير المرتبطة.</p>
+          <p className="eyebrow">إدارة المعرفة</p>
+          <h2 className="page-title">أدر المعرفة كجزء من التشغيل اليومي للمنصة</h2>
+          <p className="page-description">تم نقل المعرفة إلى القسم التشغيلي حتى تبقى قريبة من العمليات اليومية، مع الحفاظ على جميع إمكانات الإدارة والتشخيص من داخل الواجهة.</p>
         </div>
       </section>
       {error ? <p className="error-text" data-testid="knowledge-error-text">{error}</p> : null}
@@ -162,38 +162,38 @@ export default function KnowledgePage() {
 
       <div className="content-grid content-grid--two" data-testid="knowledge-management-grid">
         <Card
-          title={selectedItem ? 'Edit Knowledge' : 'Create Knowledge'}
+          title={selectedItem ? 'تعديل عنصر معرفة' : 'إنشاء عنصر معرفة'}
           subtitle="تعديل مباشر على مصدر الحقيقة الحالي"
           testId="knowledge-editor-card"
-          action={<Button variant="secondary" onClick={startCreate} data-testid="knowledge-new-item-button">New Item</Button>}
+          action={<Button variant="secondary" onClick={startCreate} data-testid="knowledge-new-item-button">عنصر جديد</Button>}
         >
           <div className="form-grid">
-            <FieldGroup label="Path" testId="knowledge-path-field">
+            <FieldGroup label="المسار" testId="knowledge-path-field">
               <TextInput value={form.path} onChange={(event) => setForm({ ...form, path: event.target.value })} testId="knowledge-path-input" />
             </FieldGroup>
-            <FieldGroup label="Title" testId="knowledge-title-field">
+            <FieldGroup label="العنوان" testId="knowledge-title-field">
               <TextInput value={form.title} onChange={(event) => setForm({ ...form, title: event.target.value })} testId="knowledge-title-input" />
             </FieldGroup>
-            <FieldGroup label="Category" testId="knowledge-category-field">
+            <FieldGroup label="التصنيف" testId="knowledge-category-field">
               <TextInput value={form.category} onChange={(event) => setForm({ ...form, category: event.target.value })} testId="knowledge-category-input" />
             </FieldGroup>
-            <FieldGroup label="Tags" testId="knowledge-tags-field">
+            <FieldGroup label="الوسوم" testId="knowledge-tags-field">
               <TextInput value={form.tags} onChange={(event) => setForm({ ...form, tags: event.target.value })} testId="knowledge-tags-input" />
             </FieldGroup>
-            <FieldGroup label="Body" testId="knowledge-body-field">
+            <FieldGroup label="المحتوى" testId="knowledge-body-field">
               <TextArea rows={16} value={form.body} onChange={(event) => setForm({ ...form, body: event.target.value })} testId="knowledge-body-input" />
             </FieldGroup>
           </div>
           <div className="button-row">
-            <Button onClick={saveItem} disabled={loading} data-testid="knowledge-save-button">{selectedItem ? 'Update Knowledge' : 'Create Knowledge'}</Button>
+            <Button onClick={saveItem} disabled={loading} data-testid="knowledge-save-button">{selectedItem ? 'حدّث العنصر' : 'أنشئ العنصر'}</Button>
           </div>
         </Card>
 
-        <Card title="Knowledge Diagnostics" subtitle="كشف المخاطر المعرفية الحالية" testId="knowledge-diagnostics-card">
+        <Card title="تشخيص المعرفة" subtitle="كشف المخاطر المعرفية الحالية" testId="knowledge-diagnostics-card">
           <div className="metric-list">
-            <div data-testid="knowledge-diagnostics-duplicates"><span>Duplicate Groups</span><strong>{diagnostics?.duplicates.length ?? 0}</strong></div>
-            <div data-testid="knowledge-diagnostics-conflicts"><span>Conflict Groups</span><strong>{diagnostics?.conflicts.length ?? 0}</strong></div>
-            <div data-testid="knowledge-diagnostics-orphans"><span>Orphan Items</span><strong>{diagnostics?.orphan_items.length ?? 0}</strong></div>
+            <div data-testid="knowledge-diagnostics-duplicates"><span>مجموعات التكرار</span><strong>{diagnostics?.duplicates.length ?? 0}</strong></div>
+            <div data-testid="knowledge-diagnostics-conflicts"><span>مجموعات التعارض</span><strong>{diagnostics?.conflicts.length ?? 0}</strong></div>
+            <div data-testid="knowledge-diagnostics-orphans"><span>العناصر غير المرتبطة</span><strong>{diagnostics?.orphan_items.length ?? 0}</strong></div>
           </div>
           <div className="pill-list" data-testid="knowledge-diagnostics-list">
             {(diagnostics?.duplicates ?? []).slice(0, 4).map((item, index) => (
@@ -209,9 +209,9 @@ export default function KnowledgePage() {
         </Card>
       </div>
 
-      <Card title="Knowledge Inventory" subtitle="بحث وإدارة وتشخيص جميع عناصر المعرفة الحالية" testId="knowledge-table-card">
+      <Card title="سجل المعرفة" subtitle="بحث وإدارة وتشخيص جميع عناصر المعرفة الحالية" testId="knowledge-table-card">
         <div className="form-grid" style={{ marginBottom: '1rem' }}>
-          <FieldGroup label="Search" testId="knowledge-search-field">
+          <FieldGroup label="بحث" testId="knowledge-search-field">
             <TextInput value={search} onChange={(event) => setSearch(event.target.value)} testId="knowledge-search-input" />
           </FieldGroup>
         </div>
@@ -219,20 +219,20 @@ export default function KnowledgePage() {
           testId="knowledge-table"
           rows={filteredItems}
           columns={[
-            { key: 'title', label: 'Title', render: (row) => row.title },
-            { key: 'path', label: 'Path', render: (row) => row.path },
-            { key: 'category', label: 'Category', render: (row) => row.category },
-            { key: 'status', label: 'Status', render: (row) => row.status },
-            { key: 'updated', label: 'Last Updated', render: (row) => new Date(row.last_updated_at).toLocaleString() },
-            { key: 'signals', label: 'Signals', render: (row) => [row.duplicate_paths.length ? 'duplicate' : '', row.conflict_paths.length ? 'conflict' : '', row.is_orphan ? 'orphan' : ''].filter(Boolean).join(' · ') || 'healthy' },
+            { key: 'title', label: 'العنوان', render: (row) => row.title },
+            { key: 'path', label: 'المسار', render: (row) => row.path },
+            { key: 'category', label: 'التصنيف', render: (row) => row.category },
+            { key: 'status', label: 'الحالة', render: (row) => row.status },
+            { key: 'updated', label: 'آخر تحديث', render: (row) => new Date(row.last_updated_at).toLocaleString() },
+            { key: 'signals', label: 'الإشارات', render: (row) => [row.duplicate_paths.length ? 'تكرار' : '', row.conflict_paths.length ? 'تعارض' : '', row.is_orphan ? 'غير مرتبط' : ''].filter(Boolean).join(' · ') || 'سليم' },
             {
               key: 'actions',
-              label: 'Actions',
+              label: 'الإجراءات',
               render: (row) => (
                 <div className="pill-list" data-testid={`knowledge-row-actions-${row.item_id}`}>
-                  <Button variant="secondary" onClick={() => startEdit(row)} data-testid={`knowledge-edit-${row.item_id}`}>Edit</Button>
-                  <Button variant="ghost" onClick={() => archiveItem(row)} data-testid={`knowledge-archive-${row.item_id}`}>{row.status === 'archived' ? 'Activate' : 'Archive'}</Button>
-                  <Button variant="ghost" onClick={() => deleteItem(row)} data-testid={`knowledge-delete-${row.item_id}`}>Delete</Button>
+                  <Button variant="secondary" onClick={() => startEdit(row)} data-testid={`knowledge-edit-${row.item_id}`}>تعديل</Button>
+                  <Button variant="ghost" onClick={() => archiveItem(row)} data-testid={`knowledge-archive-${row.item_id}`}>{row.status === 'archived' ? 'تفعيل' : 'أرشفة'}</Button>
+                  <Button variant="ghost" onClick={() => deleteItem(row)} data-testid={`knowledge-delete-${row.item_id}`}>حذف</Button>
                 </div>
               ),
             },

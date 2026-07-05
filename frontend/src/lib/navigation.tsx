@@ -3,12 +3,11 @@ import {
   BrainCircuit,
   Cpu,
   Database,
-  LayoutDashboard,
+  FolderKanban,
   Lightbulb,
-  Settings,
+  LayoutPanelTop,
   Sparkles,
   Users,
-  Workflow,
 } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 
@@ -17,23 +16,48 @@ export type AppRoute = {
   name: string
   icon: LucideIcon
   description: string
+  children?: Array<{ path: string; name: string }>
 }
 
 export const appRoutes: AppRoute[] = [
-  { path: '/', name: 'AI Workspace', icon: Bot, description: 'نقطة البداية الرئيسية لجميع العمليات.' },
-  { path: '/dashboard', name: 'Dashboard', icon: LayoutDashboard, description: 'ماذا أفعل الآن؟ وحالة المنصة.' },
-  { path: '/customer-intelligence', name: 'Customer Intelligence', icon: Users, description: 'تحليل العملاء والفرص.' },
-  { path: '/market-intelligence', name: 'Market Intelligence', icon: BrainCircuit, description: 'فهم السوق والمنافسة والمواسم.' },
-  { path: '/recommendations', name: 'Recommendations', icon: Lightbulb, description: 'توصيات تشغيلية موحدة.' },
-  { path: '/processes', name: 'Business Processes', icon: Workflow, description: 'العمليات التجارية متعددة القدرات.' },
-  { path: '/knowledge', name: 'Knowledge', icon: Database, description: 'مصادر المعرفة والفهارس.' },
-  { path: '/providers', name: 'AI Providers', icon: Cpu, description: 'إدارة مزودي الذكاء الاصطناعي.' },
-  { path: '/settings', name: 'Settings', icon: Settings, description: 'إعدادات المنصة الأساسية.' },
+  { path: '/', name: 'مساحة العمل', icon: Bot, description: 'نقطة البداية الرئيسية لجميع العمليات.' },
+  {
+    path: '/intelligence',
+    name: 'الذكاء التجاري',
+    icon: BrainCircuit,
+    description: 'تحليل العميل والسوق والنمو في منطقة موحدة.',
+    children: [
+      { path: '/intelligence/customers', name: 'ذكاء العملاء' },
+      { path: '/intelligence/market', name: 'ذكاء السوق' },
+      { path: '/intelligence/growth', name: 'النمو والتوصيات' },
+    ],
+  },
+  {
+    path: '/operations',
+    name: 'العمليات والمعرفة',
+    icon: FolderKanban,
+    description: 'تشغيل العمليات وإدارة المعرفة من مكان واحد.',
+    children: [
+      { path: '/operations/knowledge', name: 'إدارة المعرفة' },
+      { path: '/operations/processes', name: 'إجراءات العمل' },
+    ],
+  },
+  {
+    path: '/control-center',
+    name: 'مركز التحكم',
+    icon: LayoutPanelTop,
+    description: 'إدارة النظام والمزودات والإعدادات.',
+    children: [
+      { path: '/control-center/overview', name: 'نظرة عامة' },
+      { path: '/control-center/ai-providers', name: 'مزودو الذكاء' },
+    ],
+  },
 ]
 
 export const primaryQuickActions = [
   { title: 'ابدأ من مساحة العمل', path: '/', icon: Sparkles },
-  { title: 'شغّل خطة نمو موحدة', path: '/recommendations', icon: Lightbulb },
-  { title: 'تحليل عميل جديد', path: '/customer-intelligence', icon: Users },
-  { title: 'تحليل السوق الحالي', path: '/market-intelligence', icon: BrainCircuit },
+  { title: 'شغّل خطة نمو موحدة', path: '/intelligence/growth', icon: Lightbulb },
+  { title: 'تحليل عميل جديد', path: '/intelligence/customers', icon: Users },
+  { title: 'تحليل السوق الحالي', path: '/intelligence/market', icon: BrainCircuit },
+  { title: 'افتح مركز التحكم', path: '/control-center/overview', icon: Cpu },
 ]

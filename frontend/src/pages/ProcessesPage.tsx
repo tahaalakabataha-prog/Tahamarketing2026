@@ -21,22 +21,22 @@ export default function ProcessesPage() {
     <div className="page-stack" data-testid="processes-page">
       <section className="page-hero" data-testid="processes-hero">
         <div>
-          <p className="eyebrow">Business Processes</p>
-          <h2 className="page-title">عمليات أعمال قابلة للتوسع فوق القدرات</h2>
-          <p className="page-description">تعرض هذه الصفحة الحالة الفعلية للعمليات كما يلتقطها محرك التنفيذ الخلفي.</p>
+          <p className="eyebrow">إجراءات العمل</p>
+          <h2 className="page-title">تابع العمليات الفعلية دون الحاجة لقراءة البنية الداخلية</h2>
+          <p className="page-description">تم إبقاء جميع العمليات الحالية متاحة، لكن ضمن قسم تشغيلي واضح يوضح الحالة والمسار والخطوات المنفذة.</p>
         </div>
       </section>
       {error ? <p className="error-text" data-testid="processes-error-text">{error}</p> : null}
-      <Card title="Registered Processes" subtitle="من نفس مصدر الحقيقة المستخدم في الخلفية" testId="processes-table-card">
+      <Card title="سجل العمليات" subtitle="من نفس مصدر الحقيقة المستخدم في الخلفية" testId="processes-table-card">
         <DataTable
           testId="processes-table"
           rows={processes}
           columns={[
-            { key: 'process', label: 'Process', render: (row) => row.name },
-            { key: 'state', label: 'State', render: (row) => <StatusBadge label={loading ? 'Loading' : row.current_state} tone={toTone(row.current_state)} testId={`process-state-${row.process_id}`} /> },
-            { key: 'capabilities', label: 'Capabilities', render: (row) => row.execution_sequence.join(' → ') || '—' },
-            { key: 'lastRun', label: 'Last Run', render: (row) => row.last_run?.updated_at ? new Date(row.last_run.updated_at).toLocaleString() : 'No run yet' },
-            { key: 'stepStatus', label: 'Steps', render: (row) => row.last_run?.steps.map((step) => `${step.capability_id}: ${step.status}`).join(' | ') || 'Pending' },
+            { key: 'process', label: 'العملية', render: (row) => row.name },
+            { key: 'state', label: 'الحالة', render: (row) => <StatusBadge label={loading ? 'جارٍ التحميل' : row.current_state} tone={toTone(row.current_state)} testId={`process-state-${row.process_id}`} /> },
+            { key: 'capabilities', label: 'التسلسل', render: (row) => row.execution_sequence.join(' → ') || '—' },
+            { key: 'lastRun', label: 'آخر تشغيل', render: (row) => row.last_run?.updated_at ? new Date(row.last_run.updated_at).toLocaleString() : 'لا يوجد تشغيل بعد' },
+            { key: 'stepStatus', label: 'الخطوات', render: (row) => row.last_run?.steps.map((step) => `${step.capability_id}: ${step.status}`).join(' | ') || 'قيد الانتظار' },
           ]}
         />
       </Card>
