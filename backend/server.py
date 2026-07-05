@@ -20,9 +20,17 @@ from core_intelligence.engine import CoreIntelligenceEngine
 from core_intelligence.models import IntelligenceRequest, IntelligenceResponse
 from orchestrator.orchestrator import MarketingOrchestrator
 from services.customer_intelligence_service import CustomerAnalyzeRequest, CustomerAnalyzeResponse
+from services.growth_models import (
+    CampaignIntelligenceResponse,
+    ContentIntelligenceResponse,
+    GrowthExecuteResponse,
+    GrowthRequest,
+    SalesIntelligenceResponse,
+)
 from services.market_intelligence_service import MarketAnalyzeRequest, MarketAnalysisResponse
 from services.recommendation_service import RecommendationRequest, RecommendationResponse
 from workflows.customer_acquisition_workflow import CustomerAcquisitionWorkflow
+from workflows.growth_workflow import GrowthWorkflow
 from workflows.market_analysis_workflow import MarketAnalysisWorkflow
 from workflows.recommendation_workflow import RecommendationWorkflow
 
@@ -43,6 +51,7 @@ recommendation_services_workflow = RecommendationWorkflow(marketing_orchestrator
 recommendation_campaign_workflow = RecommendationWorkflow(marketing_orchestrator, "recommendations_campaign", "/api/recommendations/campaign", "recommendations.campaign")
 recommendation_pricing_workflow = RecommendationWorkflow(marketing_orchestrator, "recommendations_pricing", "/api/recommendations/pricing", "recommendations.pricing")
 recommendation_next_actions_workflow = RecommendationWorkflow(marketing_orchestrator, "recommendations_next_actions", "/api/recommendations/next-actions", "recommendations.next_actions")
+growth_workflow = GrowthWorkflow(marketing_orchestrator)
 
 
 def _provider_http_exception(error: ValueError) -> HTTPException:
@@ -129,6 +138,29 @@ def recommend_pricing(payload: RecommendationRequest) -> RecommendationResponse:
 @app.post("/api/recommendations/next-actions", response_model=RecommendationResponse)
 def recommend_next_actions(payload: RecommendationRequest) -> RecommendationResponse:
     return recommendation_next_actions_workflow.run(payload)
+
+
+@app.post("/api/sales/analyze", response_model=SalesIntelligenceResponse)
+def analyze_sales(payload: GrowthRequest) -> SalesIntelligenceResponse:
+    orchestrated = marketing_orchestrator.execute(api_path="/api/sales/analyze", operation="sales.analyze", payload=payload.model_dump())
+    return SalesIntelligenceResponse(**orchestrated.get("primary_result", {}))
+
+
+@app.post("/api/campaign/analyze", response_model=CampaignIntelligenceResponse)
+def analyze_campaign(payload: GrowthRequest) -> CampaignIntelligenceResponse:
+    orchestrated = marketing_orchestrator.execute(api_path="/api/campaign/analyze", operation="campaign.analyze", payload=payload.model_dump())
+    return CampaignIntelligenceResponse(**orchestrated.get("primary_result", {}))
+
+
+@app.post("/api/content/analyze", response_model=ContentIntelligenceResponse)
+def analyze_content(payload: GrowthRequest) -> ContentIntelligenceResponse:
+    orchestrated = marketing_orchestrator.execute(api_path="/api/content/analyze", operation="content.analyze", payload=payload.model_dump())
+    return ContentIntelligenceResponse(**orchestrated.get("primary_result", {}))
+
+
+@app.post("/api/growth/execute", response_model=GrowthExecuteResponse)
+def execute_growth(payload: GrowthRequest) -> GrowthExecuteResponse:
+    return growth_workflow.run(payload)
 
 
 @app.get("/api/ai/providers", response_model=list[ProviderRecord])

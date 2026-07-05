@@ -1,4 +1,17 @@
-const API_BASE = import.meta.env.REACT_APP_BACKEND_URL
+function normalizeApiBase(rawBase?: string) {
+  if (!rawBase) {
+    return '/api'
+  }
+
+  const trimmed = rawBase.trim().replace(/\/$/, '')
+  if (trimmed === '/api' || trimmed.endsWith('/api')) {
+    return trimmed
+  }
+
+  return `${trimmed}/api`
+}
+
+const API_BASE = normalizeApiBase(import.meta.env.REACT_APP_BACKEND_URL)
 
 type RequestOptions = {
   method?: 'GET' | 'POST' | 'PUT' | 'DELETE'

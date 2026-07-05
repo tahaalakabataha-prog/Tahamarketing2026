@@ -5,6 +5,10 @@ from .task_models import IntentDetectionResult
 
 class IntentDetector:
     INTENT_RULES: Dict[str, List[str]] = {
+        "growth_execute": ["growth", "نمو", "تنميه", "رفع المبيعات", "pipeline", "campaign + content", "growth plan"],
+        "sales_intelligence": ["مبيعات", "بيع", "صفقه", "اغلاق", "pipeline", "sales"],
+        "campaign_intelligence": ["حمله", "campaign", "اعلان", "promotion", "launch campaign"],
+        "content_intelligence": ["محتوى", "content", "منشور", "hook", "calendar", "caption"],
         "recommendation_pricing": ["تسعير", "سعر", "pricing", "عرض سعري"],
         "recommendation_campaign": ["حمله", "campaign", "اعلان", "رساله"],
         "recommendation_services": ["خدمات", "service", "حلول", "باقه"],
@@ -19,6 +23,10 @@ class IntentDetector:
     }
 
     CAPABILITY_INTENT_HINTS: Dict[str, str] = {
+        "sales_intelligence": "sales_intelligence",
+        "campaign_intelligence": "campaign_intelligence",
+        "content_intelligence": "content_intelligence",
+        "growth_intelligence": "growth_execute",
         "customer_intelligence": "customer_analysis",
         "market_intelligence": "market_analysis",
         "market_opportunity_intelligence": "market_opportunities",

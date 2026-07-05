@@ -193,6 +193,11 @@ class BaseIntelligenceService:
             shared_context["selected_knowledge_files"] = normalized_result["selected_knowledge_files"]
         return shared_context
 
+    def get_context_service_result(self, context: Any, service_key: str) -> Dict[str, Any] | None:
+        service_results = context.shared_state.get("service_results", {}) if hasattr(context, "shared_state") else {}
+        result = service_results.get(service_key)
+        return result if isinstance(result, dict) else None
+
     def _coerce_request_payload(self, payload: Any) -> Any:
         if self.request_model is None or isinstance(payload, self.request_model):
             return payload

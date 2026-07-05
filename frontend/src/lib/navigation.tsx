@@ -32,7 +32,7 @@ export const appRoutes: AppRoute[] = [
 ]
 
 export const primaryQuickActions = [
-  { title: 'تشغيل توصية موحدة', path: '/recommendations', icon: Sparkles },
+  { title: 'تشغيل خطة نمو موحدة', path: '/recommendations', icon: Sparkles },
   { title: 'تحليل عميل جديد', path: '/customer-intelligence', icon: Users },
   { title: 'تحليل السوق الحالي', path: '/market-intelligence', icon: BrainCircuit },
 ]

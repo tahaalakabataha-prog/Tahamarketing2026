@@ -86,6 +86,7 @@ class MarketingOrchestrator:
                 result = service.execute_from_context(context)
                 context.executed_services.append(service_key)
                 context.merge_shared_context(result.get("shared_context", {}))
+                context.shared_state.setdefault("service_results", {})[service_key] = result.get("result", {})
                 service_results.append(result)
                 if context.process_context and step:
                     context.process_context.mark_completed(step.capability_id, result)

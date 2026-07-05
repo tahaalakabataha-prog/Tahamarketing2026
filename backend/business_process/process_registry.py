@@ -99,6 +99,47 @@ class ProcessRegistry:
                 success_criteria=SuccessCriteria(required_outputs=["recommendation"], minimum_steps=3),
                 failure_strategy=FailureStrategy(strategy_type="stop", continue_on_failure=False, notes="Next-actions recommendation needs prerequisite signals."),
             ),
+            ProcessDefinition(
+                process_id="growth_workflow_process",
+                name="Growth Workflow Process",
+                description="Runs customer, market, recommendation, sales, campaign, and content capabilities as a single growth workflow.",
+                required_capabilities=[
+                    "customer_intelligence",
+                    "market_intelligence",
+                    "recommendation_intelligence",
+                    "sales_intelligence",
+                    "campaign_intelligence",
+                    "content_intelligence",
+                    "growth_intelligence",
+                ],
+                execution_sequence=[
+                    "customer_intelligence",
+                    "market_intelligence",
+                    "recommendation_intelligence",
+                    "sales_intelligence",
+                    "campaign_intelligence",
+                    "content_intelligence",
+                    "growth_intelligence",
+                ],
+                dependencies={
+                    "customer_intelligence": [],
+                    "market_intelligence": [],
+                    "recommendation_intelligence": ["customer_intelligence", "market_intelligence"],
+                    "sales_intelligence": ["customer_intelligence", "market_intelligence", "recommendation_intelligence"],
+                    "campaign_intelligence": ["customer_intelligence", "market_intelligence", "recommendation_intelligence"],
+                    "content_intelligence": ["customer_intelligence", "market_intelligence", "recommendation_intelligence"],
+                    "growth_intelligence": [
+                        "customer_intelligence",
+                        "market_intelligence",
+                        "recommendation_intelligence",
+                        "sales_intelligence",
+                        "campaign_intelligence",
+                        "content_intelligence",
+                    ],
+                },
+                success_criteria=SuccessCriteria(required_outputs=["growth"], minimum_steps=7),
+                failure_strategy=FailureStrategy(strategy_type="stop", continue_on_failure=False, notes="Growth workflow requires all prerequisite growth capabilities."),
+            ),
         ]
         return {definition.process_id: definition for definition in definitions}
 

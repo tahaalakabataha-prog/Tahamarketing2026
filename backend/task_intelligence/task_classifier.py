@@ -53,6 +53,14 @@ class TaskClassifier:
         return entities
 
     def _task_type_from_intent(self, intent: str) -> str:
+        if intent.startswith("growth"):
+            return "growth"
+        if intent.startswith("sales"):
+            return "sales"
+        if intent.startswith("campaign"):
+            return "campaign"
+        if intent.startswith("content"):
+            return "content"
         if intent.startswith("customer"):
             return "customer"
         if intent.startswith("market"):

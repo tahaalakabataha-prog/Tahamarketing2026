@@ -70,6 +70,22 @@ export default function DashboardPage() {
             <div data-testid="dashboard-process-last"><span>آخر عملية محدثة</span><strong>{processes.find((item) => item.last_run)?.name ?? 'لا توجد تشغيلات بعد'}</strong></div>
           </div>
         </Card>
+
+        <Card title="Growth Readiness" subtitle="وجود Workflow النمو داخل المنصة الحالية" testId="dashboard-growth-readiness-card">
+          <div className="route-readiness-list">
+            {[
+              ['Sales Intelligence', processes.some((item) => item.process_id === 'growth_workflow_process') ? 'Integrated' : 'Pending'],
+              ['Campaign Intelligence', processes.some((item) => item.process_id === 'growth_workflow_process') ? 'Integrated' : 'Pending'],
+              ['Content Intelligence', processes.some((item) => item.process_id === 'growth_workflow_process') ? 'Integrated' : 'Pending'],
+              ['Growth Workflow', processes.some((item) => item.process_id === 'growth_workflow_process') ? (processes.find((item) => item.process_id === 'growth_workflow_process')?.current_state ?? 'Integrated') : 'Pending'],
+            ].map(([label, status], index) => (
+              <div key={label} className="route-readiness-item" data-testid={`dashboard-growth-readiness-${index}`}>
+                <span>{label}</span>
+                <StatusBadge label={status} tone={status === 'Pending' ? 'pending' : 'active'} testId={`dashboard-growth-readiness-badge-${index}`} />
+              </div>
+            ))}
+          </div>
+        </Card>
       </section>
     </div>
   )
