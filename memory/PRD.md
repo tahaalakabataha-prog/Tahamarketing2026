@@ -1,35 +1,70 @@
-# V1 Product Validation & Release Candidate
+# Taha Marketing Brain — Product Requirements Document
 
-## Original Problem Statement
-تحويل المشروع من مرحلة التطوير إلى منتج جاهز للإطلاق عبر مراجعة شاملة، واختبار جميع تدفقات العمل End-to-End، ومعالجة أي مشاكل قبل إصدار النسخة الأولى، مع تقرير جاهزية احترافي.
+## Original Problem Statement (Epic: UX Foundation & Design System)
+تحويل واجهة المنصة إلى تجربة SaaS عالمية عبر:
+- اعتماد Mobile-First كامل، ومراجعة كل الصفحات على الهاتف والتابلت وسطح المكتب.
+- بناء Design System موحّد (ألوان/خطوط/مسافات/بطاقات/أزرار/نماذج/جداول/رسائل/حالات).
+- توحيد المكونات المشتركة وعدم تكرارها، تحسين RTL، تقليل التمرير، وإبراز أهم إجراء.
+- الحفاظ على كل الوظائف والقدرات وأي API — بدون Mock Data وبنصوص عربية.
+- أن يبدو المنتج كـ SaaS عالمي وليس لوحة تحكم تقليدية.
+
+قرارات المستخدم الثابتة:
+1. Modern Minimal Premium (بدون قوالب جاهزة).
+2. دعم Light + Dark مع تبديل — Light الافتراضي في V1.
+3. لوحة ألوان احترافية بلون أساسي يعكس الذكاء والثقة + دلالات نجاح/تنبيه/خطأ، وسهولة تغيير الهوية من مكان واحد.
+4. أفضل خط عربي متاح.
+5. تطبيق النظام على كل الصفحات الحالية.
 
 ## Architecture Decisions
-- الإبقاء على المعمارية الأساسية الحالية دون إضافة Business Modules جديدة.
-- اعتماد AI Workspace + Unified Request Pipeline كنقطة الدخول الموحدة للمنصة.
-- الحفاظ على `/app/knowledge` كمصدر الحقيقة الوحيد للمعرفة.
-- استخدام إصلاحات آمنة فقط في هذه المرحلة، وأي تغيير معماري واسع يُوثق ولا يُنفذ.
-- حذف فقط الملفات غير المستخدمة المؤكدة دون المساس بأي جزء مشكوك في استخدامه.
+- المعمارية الخلفية ثابتة (بلا تغيير).
+- طبقة تصميم موحدة داخل `src/index.css` عبر متغيرات CSS (Tokens) قابلة للتوسع.
+- Theming عبر خاصية `data-theme` على `<html>` مع كاش localStorage (`tmb-theme`) وسكربت pre-paint في `index.html`.
+- كل التصنيفات والأزرار والبطاقات والحالات تُرجع لنفس مجموعة الـ Tokens.
+- مكوّن `PageHeader` جديد قابل للاستخدام مستقبلًا لتوحيد الأبطال (heroes) دون كسر التطبيقات الحالية.
+- Mobile-first breakpoints: 480 / 768 / 1024 / 1280.
+- Sidebar تعمل Drawer على الهاتف (تخرج من اليمين الفيزيائي) و ثابتة على سطح المكتب — نفس الجانب لضمان اتّساق UX في RTL.
 
 ## Implemented / Validated
-- تم تنفيذ مراجعة واختبار شامل End-to-End لتدفقات: AI Workspace, Customer Intelligence, Market Intelligence, Recommendation Intelligence, Growth Workflow, Knowledge Management, Business Processes, Unified Request Pipeline.
-- تم التحقق من جميع APIs والمسارات والصفحات والتنقل والحالات الأساسية للتحميل/الخطأ/الفراغ.
-- تم اعتماد اختبار RC خلفي دائم: `/app/backend/tests/test_release_candidate_e2e_api.py`.
-- تم إصلاح مانع إطلاق فعلي في المعاينة: `frontend/vite.config.ts` عبر `server.allowedHosts = true`.
-- تم تنظيف الملفات غير المستخدمة المؤكدة: `frontend/src/App.css` و `frontend/src/assets/hero.png` و `frontend/src/assets/react.svg` و `frontend/src/assets/vite.svg`.
+
+### 2026-07-05 — UX Foundation & Design System (V1) ✅
+- **Design tokens**: نظام Tokens كامل (Colors, Semantic, Neutrals, Typography, Spacing, Radius, Shadows, Motion) بلونين أساسيين: Iris/Indigo `#4F46E5` للأساسي، Teal `#14B8A6` للثانوي، ودلالات success/warning/error/info.
+- **الخطوط**: `IBM Plex Sans Arabic` (300–700) + `JetBrains Mono` للأرقام. تحميل عبر Google Fonts مع `preconnect`.
+- **Dark Mode**: `[data-theme='dark']` مع لوحة داكنة متكاملة، سكربت pre-paint يمنع الوميض، persistence عبر localStorage.
+- **AppShell**: 
+  - Mobile: Off-canvas Drawer تفتح من اليمين الفيزيائي (نفس جانب زر القائمة)، Backdrop قابل للنقر، إغلاق تلقائي عند التنقل، منع Scroll خلف Drawer.
+  - Desktop (≥1024px): Sidebar ثابتة على اليمين الفيزيائي، `grid-template-columns: var(--sidebar-w) 1fr`.
+  - Header بـ z-index 70 يبقى فوق كل الطبقات ليضمن قابلية النقر.
+- **ThemeToggle** جديد داخل الهيدر (Sun/Moon).
+- **PageHeader** مكوّن موحّد جديد `/components/ui/PageHeader.tsx` للاستخدام المستقبلي (لم يُطبَّق على الصفحات لتقليل المخاطر مع الحفاظ على data-testid).
+- **مكونات موحّدة مع Tokens**: Button (primary/secondary/ghost), Card, StatCard, StatusBadge, DataTable, EmptyState, FormField, RouteTabs, QuickActionPanel, SectionHeader, SkeletonBlock — كلها تستخدم نفس Tokens.
+- **الحالات (States)**: Loading (Shimmer)، Empty، Error (بانر أحمر)، Success (بانر أخضر)، جميعها متوافقة مع الوضعين.
+- **تحسين RTL**: كل الـ insets/paddings/borders تعتمد `inline-start/end` مع علم انسيابي لـ RTL؛ الأيقونات ذات اتجاه (chevron) تستخدم `.rtl-flip`.
+- **إزالة التكرار**: `workspace-top-quick-actions` كان يتكرّر على كل الصفحات مع نفس روابط الشريط الجانبي؛ الآن يظهر فقط في `/` و `/ai-workspace`، مع Placeholder مخفي على الباقي للحفاظ على testids.
+- **Mobile-first Media Queries**: 480/768/1024/1280 مع تكيّف grids/quickActions/routeTabs/pageHero/pageTitle بلا انكسار.
+- **Accessibility**: focus rings, aria-labels على القائمة والإشعارات، `prefers-reduced-motion`، `min-height: 44px` لكل أهداف اللمس.
+- **الاختبار**: تم اجتياز اختبار End-to-End من testing_agent — 16/16 checks (iteration 7)، 0 console errors، Mobile drawer يعمل بضغطات حقيقية (بدون force)، جميع أزرار الـ API الخمسة لا تزال تُرسل الطلبات بنجاح.
+
+### 2026-07-05 (earlier) — V1 Product Validation & Release Candidate
+- End-to-End validation for: AI Workspace, Customer/Market/Growth Intelligence, Knowledge Management, Business Processes, Unified Request Pipeline.
+- تم فك حظر بيئة المعاينة عبر `frontend/vite.config.ts` (`server.allowedHosts=true`).
+- ملفات غير مستخدمة تم تنظيفها.
 
 ## Prioritized Backlog
+
 ### P0
-- لا يوجد مانع إطلاق حرج مفتوح حاليًا بعد الإصلاحات والتحقق.
+- لا مانع إطلاق حرج مفتوح.
 
 ### P1
-- توثيق سلوك تطبيع `Knowledge path/title` في عقد API بوضوح.
-- معالجة التكرارات والتعارضات والعناصر غير المرتبطة في المعرفة تدريجيًا ضمن مرحلة تحسين لاحقة.
+- تطبيق مكون `PageHeader` الجديد على كل الصفحات لتوحيد الأبطال (تحسين ثانوي).
+- توثيق سلوك تطبيع Knowledge path/title في عقد API.
+- إعادة صياغة نص زر `providers-refresh-button` ليعكس أنه يحدّث كامل الحالة.
+- استبدال منطق `nav-link testid` بـ `.replace(/^\//,'').replaceAll('/','-')` للمرونة.
 
 ### P2
-- تحسينات أداء إضافية عند زيادة حجم البيانات الفعلية.
-- إعداد وثائق تشغيل/اختبار رسمية للإصدار الأول.
+- إضافة صفحة `Design System / Style Guide` توثيقية داخل المنتج (`/control-center/design-system`).
+- إضافة اختبارات Playwright تلقائية للـ Drawer عند 390px، Theme persistence، وHigh contrast checks.
+- تحسينات أداء إضافية عند زيادة حجم البيانات.
 
 ## Next Tasks
-- توثيق سلوك إدارة المعرفة في API contract.
-- تنفيذ موجة تحسين معرفي تدريجية لتقليل duplicates/orphans.
-- إعداد وثائق الإطلاق والتشغيل والاختبارات للإصدار V1.
+- تطبيق `PageHeader` على كل الصفحات (تحسين إضافي).
+- توثيق تشغيل/اختبار رسمي للإصدار الأول.
