@@ -1,76 +1,141 @@
 {
-  "theme_and_archetype": {
-    "theme": "Dark",
-    "archetype": "Swiss & High-Contrast (Archetype 4)",
-    "description": "Professional, authoritative, clear, and function-first, maintaining the current design system's dark theme (background: #050505, primary: #0055ff)."
-  },
-  "rtl_guidelines": {
-    "core_rule": "Arabic is the primary language. The entire UI must natively support RTL.",
-    "css_properties": "Use logical CSS properties exclusively. (e.g., `margin-inline-start` instead of `margin-left`, `padding-inline-end`, `inset-inline-start`, `border-inline-start`).",
-    "flex_grid": "Use `justify-content: flex-start` (not left). Use CSS Grid and Flexbox for natural RTL flow.",
-    "icons": "Directional icons (arrows, chevrons) must be flipped in RTL mode using `transform: scaleX(-1)` based on the `dir` attribute.",
-    "root": "Ensure `<html dir=\"rtl\" lang=\"ar\">` is set."
-  },
+  "theme": "Light",
+  "archetype": "Archetype 4 (Swiss & High-Contrast)",
+  "language": "ar",
+  "direction": "rtl",
   "typography": {
-    "headings": "var(--heading) 'Outfit', sans-serif. Use tight tracking for large text.",
-    "body": "var(--body) 'Figtree', sans-serif.",
+    "heading_font": "Cairo, sans-serif",
+    "body_font": "IBM Plex Sans Arabic, sans-serif",
     "hierarchy": {
-      "page_title": "clamp(1.75rem, 3vw, 2.5rem), leading-tight, tracking-tight",
-      "card_title": "1.1rem, semi-bold",
-      "body": "0.95rem, leading-relaxed"
+      "h1": "text-3xl sm:text-4xl font-bold tracking-tight text-gray-900",
+      "h2": "text-2xl sm:text-3xl font-semibold text-gray-800",
+      "h3": "text-xl sm:text-2xl font-medium text-gray-800",
+      "h4": "text-lg sm:text-xl font-medium text-gray-700",
+      "body": "text-base text-gray-600 leading-relaxed",
+      "small": "text-sm text-gray-500",
+      "label": "text-xs font-bold tracking-wider uppercase text-gray-500"
     }
   },
   "colors": {
-    "strategy": "Use existing CSS variables. Do not add new colors unless necessary for logical states.",
-    "backgrounds": "var(--bg) for main, var(--surface) for cards.",
-    "text": "var(--text-primary) for main text, var(--text-secondary) for descriptions.",
-    "accents": "var(--primary) for main CTAs, var(--success) for positive states, var(--warning) for pending, var(--error) for critical."
+    "background": {
+      "main": "#F8FAFC",
+      "card": "#FFFFFF",
+      "sidebar": "#FFFFFF"
+    },
+    "text": {
+      "primary": "#0F172A",
+      "secondary": "#475569",
+      "muted": "#94A3B8"
+    },
+    "primary": {
+      "DEFAULT": "#0F172A",
+      "hover": "#1E293B",
+      "text": "#FFFFFF"
+    },
+    "accent": {
+      "blue": "#2563EB",
+      "green": "#16A34A",
+      "red": "#DC2626"
+    },
+    "border": "#E2E8F0"
   },
-  "layout_and_grids": {
-    "strategy": "Bento Box layout for the Dashboard. Generous internal padding for cards.",
-    "dashboard_grid": "CSS Grid with flexible templates. Example: grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)). Allow important widgets (like Knowledge Summary) to span multiple columns.",
-    "spacing": "Maintain and enhance the current `--surface` padding to at least 1.5rem (24px) for cards. Gap between grid items: 1.5rem."
+  "spacing_and_layout": {
+    "strategy": "Control Room Grid (Dense, Scanable)",
+    "container_padding": "p-4 md:p-6 lg:p-8",
+    "card_padding": "p-5 md:p-6",
+    "gap": "gap-4 md:gap-6",
+    "border_radius": "rounded-lg",
+    "shadows": {
+      "card": "shadow-sm",
+      "dropdown": "shadow-lg"
+    }
   },
-  "components_to_build": {
-    "AI_Workspace": "The primary landing zone. Needs a hero section with a greeting, search/command input ('What do you want to do today?'), and Quick Actions.",
-    "Dashboard_Widgets": [
+  "components_strategy": {
+    "navigation": "Collapsible Right-Sidebar (RTL) with Command Palette (Cmd+K). Progressive disclosure for settings.",
+    "cards": "Flat solid background, 1px subtle border, no heavy shadow unless hovered.",
+    "buttons": "High contrast, sharp edges or subtle radius (rounded-md). Use primary for main CTA only.",
+    "inputs": "Shadcn standard, focus rings with high contrast (ring-2 ring-primary).",
+    "charts": "Shadcn charts/Recharts. No hover-dependent basic understanding; key metrics must be visible directly."
+  },
+  "information_architecture": {
+    "principles": [
+      "Progressive Disclosure: Hide complexity until required.",
+      "User Journey Focused: Navigation reflects workflow, not backend services.",
+      "RTL Native: Use logical CSS properties (ps, pe, ms, me, border-s, border-e) rather than pl/pr.",
+      "Centralized Admin: 'Control Center' unites settings and integrations."
+    ],
+    "main_navigation": [
       {
-        "name": "Recommended Actions",
-        "purpose": "Suggests next steps to the user based on context."
+        "title": "مساحة العمل (AI Workspace)",
+        "icon": "HomeIcon",
+        "path": "/",
+        "description": "النقطة المركزية، تحتوي على ملخص النظام (Dashboard Summary) والمهام السريعة والتوصيات."
       },
       {
-        "name": "Recent Processes",
-        "purpose": "List of recently executed tasks with status badges."
+        "title": "الذكاء التجاري",
+        "icon": "ChartBarIcon",
+        "path": "/intelligence",
+        "children": [
+          { "title": "ذكاء العملاء", "path": "/intelligence/customers" },
+          { "title": "ذكاء السوق", "path": "/intelligence/market" },
+          { "title": "مخرجات النمو", "path": "/intelligence/growth" }
+        ]
       },
       {
-        "name": "System Status",
-        "purpose": "Health metrics of the platform."
+        "title": "العمليات والمعرفة",
+        "icon": "FolderOpenIcon",
+        "path": "/operations",
+        "children": [
+          { "title": "إدارة المعرفة", "path": "/operations/knowledge" },
+          { "title": "إجراءات العمل", "path": "/operations/processes" }
+        ]
       },
       {
-        "name": "Knowledge Summary",
-        "purpose": "Brief AI-generated insights or summaries."
+        "title": "مركز القيادة",
+        "icon": "Cog8ToothIcon",
+        "path": "/control-center",
+        "description": "موحد للإعدادات وإدارة النظام.",
+        "children": [
+          { "title": "إعدادات النظام", "path": "/control-center/settings" },
+          { "title": "مزودي الذكاء الاصطناعي", "path": "/control-center/ai-providers" }
+        ]
       }
     ],
-    "Empty_States": "Professional illustrated or icon-based empty states explaining why there's no data and what action to take next.",
-    "Loading_States": "Skeleton loaders matching the layout of the loaded content to reduce perceived wait time.",
-    "Error_States": "Inline error boundaries or generic error cards with a 'Retry' action."
+    "global_features": [
+      {
+        "title": "التوصيات (Recommendations)",
+        "placement": "Global Contextual Sidebar / AI Assistant Panel",
+        "description": "يمكن الوصول إليها من أي مكان كمساعد ذكي يقدم رؤى فورية (Slide-out panel)."
+      },
+      {
+        "title": "البحث المتقدم (Command Palette)",
+        "placement": "Top Header / Shortcut (Cmd+K)",
+        "description": "للوصول السريع لأي صفحة أو إعداد دون تصفح القوائم."
+      }
+    ]
   },
-  "interactive_motion": {
-    "hover": "Subtle background shifts (var(--surface-hover)) and slight transform (translateY(-2px)) on cards.",
-    "transitions": "Use `transition: all 0.2s ease` specifically targeting background-color, border-color, and transform."
+  "motion": {
+    "hover": "transition-colors duration-200 ease-in-out",
+    "page_transition": "animate-in fade-in slide-in-from-bottom-4 duration-500",
+    "sidebar": "transition-all duration-300 ease-in-out"
   },
-  "testing_requirements": {
-    "data_testid": "All interactive elements, buttons, links, form inputs, and key informational components MUST include a kebab-case `data-testid` attribute (e.g., `data-testid=\"quick-action-button\"`)."
+  "media": {
+    "images": [
+      {
+        "category": "background",
+        "url": "https://images.unsplash.com/photo-1557683316-973673baf926?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NjA1NjZ8MHwxfHNlYXJjaHwxfHxhYnN0cmFjdCUyMGxpZ2h0JTIwY2xlYW4lMjBncmFkaWVudCUyMGJhY2tncm91bmR8ZW58MHx8fHwxNzgzMjkwODU5fDA&ixlib=rb-4.1.0&q=85",
+        "description": "Subtle light gradient for auth pages or empty states"
+      }
+    ]
   },
   "instructions_to_main_agent": [
-    "1. Do NOT use Tailwind classes in the HTML/JSX. The project uses standard CSS (refer to src/index.css and src/App.css). Create new CSS module files or append to existing CSS as appropriate.",
-    "2. Ensure the `<html dir=\"rtl\">` is set in the entry point (index.html).",
-    "3. Set up the Router so that AI Workspace is the home route ('/').",
-    "4. Refactor existing layout logic to use CSS logical properties for true RTL support without hardcoding 'left' or 'right'.",
-    "5. Build reusable UI components (Card, Button, Skeleton, EmptyState, Badge) in `/src/components/ui/` with proper `data-testid` attributes.",
-    "6. Build the Dashboard page containing the 4 required widgets (Recommended Actions, Recent Processes, System Status, Knowledge Summary).",
-    "7. Implement comprehensive Empty, Loading, and Error states for these widgets using mock-free structural components (use React Suspense or local state for simulated loading if necessary, but no new external APIs).",
-    "8. Keep Arabic as the primary language for all text in the UI.",
-    "9. Use `lucide-react` for icons, ensuring directional icons flip using a CSS utility class for RTL."
+    "Ensure HTML 'dir' attribute is set to 'rtl' on the root element.",
+    "Use logical properties in Tailwind (e.g., 'me-4' instead of 'mr-4', 'ps-4' instead of 'pl-4').",
+    "Do NOT create mock data. Use existing structures or empty states with CTAs.",
+    "Implement the Collapsible Right-Sidebar layout. Top header should only contain Command Palette search, user profile, and global AI Recommendations toggle.",
+    "The Control Center must be a unified view (tabs or sub-sidebar) avoiding full page loads between settings.",
+    "Include 'data-testid' attributes on all interactive elements using kebab-case (e.g., data-testid='sidebar-link-intelligence').",
+    "Dashboard cards should follow the 'Control Room Grid' strategy: dense, scannable, F-pattern layout.",
+    "Do NOT use 'Inter' font. Import and use 'Cairo' for headings and 'IBM Plex Sans Arabic' for body via Google Fonts."
   ]
 }
