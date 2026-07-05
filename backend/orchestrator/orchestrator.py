@@ -169,3 +169,12 @@ class MarketingOrchestrator:
             "status_counts": status_counts,
             "processes": [item.model_dump() for item in process_states],
         }
+
+    def knowledge_sync_state(self) -> Dict[str, Any]:
+        catalog = self.core_engine.catalog()
+        return {
+            "knowledge_files": catalog.get("knowledge_files", []),
+            "registered_services": list(self.services.keys()),
+            "capabilities": [item.capability_id for item in self.capability_mapper.list_capabilities()],
+            "processes": [item.process_id for item in self.process_registry.list_processes()],
+        }

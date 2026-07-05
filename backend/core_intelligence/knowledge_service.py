@@ -34,6 +34,12 @@ class KnowledgeService:
     def list_markdown_files(self) -> List[str]:
         return list(self._relative_files)
 
+    def refresh_index(self) -> None:
+        self.read_text.cache_clear()
+        self._files = sorted(self.knowledge_root.rglob("*.md"))
+        self._relative_files = [self._to_relative(path) for path in self._files]
+        self._by_basename = self._build_basename_index()
+
     def resolve_reference(self, reference: str) -> List[str]:
         ref = reference.strip().strip("|").strip("-*")
         if not ref.endswith(".md"):

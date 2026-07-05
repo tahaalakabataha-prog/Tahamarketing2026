@@ -68,6 +68,11 @@ class CoreIntelligenceEngine:
             "knowledge_files": self.knowledge_service.list_markdown_files(),
         }
 
+    def refresh_knowledge(self) -> None:
+        self.knowledge_service.refresh_index()
+        self.registry = EngineRegistry(self.knowledge_service)
+        self.router = IntelligenceRouter(self.registry)
+
     def _build_search_query(self, request: IntelligenceRequest, engine_id: str | None = None) -> str:
         context_text = " ".join(f"{key} {value}" for key, value in request.context.items())
         engine_text = engine_id or ""

@@ -1,21 +1,241 @@
-import { usePlatformSummary } from '../context/platform-context'
+import { useEffect, useMemo, useState } from 'react'
+import { api } from '../lib/api'
 import { Card } from '../components/ui/Card'
 import { DataTable } from '../components/ui/DataTable'
+import { Button } from '../components/ui/Button'
+import { FieldGroup, TextArea, TextInput } from '../components/ui/FormField'
+
+type KnowledgeItem = {
+  item_id: string
+  path: string
+  title: string
+  category: string
+  body: string
+  status: string
+  tags: string[]
+  references: string[]
+  linked_engines: string[]
+  duplicate_paths: string[]
+  conflict_paths: string[]
+  is_orphan: boolean
+  last_updated_at: string
+}
+
+type KnowledgeCollectionResponse = {
+  items: KnowledgeItem[]
+  summary: Record<string, number>
+}
+
+type KnowledgeDiagnosticsResponse = {
+  duplicates: Array<{ path: string; duplicates: string[] }>
+  conflicts: Array<{ path: string; conflicts: string[] }>
+  orphan_items: Array<{ path: string; title: string }>
+}
 
 export default function KnowledgePage() {
-  const { catalog } = usePlatformSummary()
-  const rows = (catalog?.knowledge_files ?? []).map((file, index) => ({ file, category: file.split('/')[1] ?? 'knowledge', index: index + 1 }))
+  const [items, setItems] = useState<KnowledgeItem[]>([])
+  const [diagnostics, setDiagnostics] = useState<KnowledgeDiagnosticsResponse | null>(null)
+  const [summary, setSummary] = useState<Record<string, number>>({})
+  const [loading, setLoading] = useState(false)
+  const [error, setError] = useState('')
+  const [search, setSearch] = useState('')
+  const [selectedItem, setSelectedItem] = useState<KnowledgeItem | null>(null)
+  const [form, setForm] = useState({ path: '', title: '', category: 'company', body: '', tags: '', status: 'active' })
+
+  const fetchKnowledge = async () => {
+    try {
+      setLoading(true)
+      setError('')
+      const [collection, diagnosticsResponse] = await Promise.all([
+        api.get<KnowledgeCollectionResponse>('/knowledge/items'),
+        api.get<KnowledgeDiagnosticsResponse>('/knowledge/diagnostics'),
+      ])
+      setItems(collection.items)
+      setSummary(collection.summary)
+      setDiagnostics(diagnosticsResponse)
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'تعذر تحميل المعرفة.')
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  useEffect(() => {
+    void fetchKnowledge()
+  }, [])
+
+  const filteredItems = useMemo(() => {
+    const needle = search.trim().toLowerCase()
+    if (!needle) return items
+    return items.filter((item) => `${item.title} ${item.path} ${item.category} ${item.body}`.toLowerCase().includes(needle))
+  }, [items, search])
+
+  const startCreate = () => {
+    setSelectedItem(null)
+    setForm({ path: '', title: '', category: 'company', body: '', tags: '', status: 'active' })
+  }
+
+  const startEdit = (item: KnowledgeItem) => {
+    setSelectedItem(item)
+    setForm({
+      path: item.path,
+      title: item.title,
+      category: item.category,
+      body: item.body,
+      tags: item.tags.join(', '),
+      status: item.status,
+    })
+  }
+
+  const saveItem = async () => {
+    try {
+      setError('')
+      const payload = {
+        path: form.path,
+        title: form.title,
+        category: form.category,
+        body: form.body,
+        tags: form.tags.split(',').map((item) => item.trim()).filter(Boolean),
+        status: form.status,
+      }
+      if (selectedItem) {
+        await api.put(`/knowledge/items/${selectedItem.item_id}`, payload)
+      } else {
+        await api.post('/knowledge/items', payload)
+      }
+      await fetchKnowledge()
+      startCreate()
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'تعذر حفظ عنصر المعرفة.')
+    }
+  }
+
+  const archiveItem = async (item: KnowledgeItem) => {
+    try {
+      setError('')
+      await api.post(`/knowledge/items/${item.item_id}/archive`, { status: item.status === 'archived' ? 'active' : 'archived' })
+      await fetchKnowledge()
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'تعذر تغيير حالة الأرشفة.')
+    }
+  }
+
+  const deleteItem = async (item: KnowledgeItem) => {
+    try {
+      setError('')
+      await api.delete(`/knowledge/items/${item.item_id}`)
+      await fetchKnowledge()
+      if (selectedItem?.item_id === item.item_id) {
+        startCreate()
+      }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'تعذر حذف عنصر المعرفة.')
+    }
+  }
+
   return (
     <div className="page-stack" data-testid="knowledge-page">
-      <section className="page-hero" data-testid="knowledge-hero"><div><p className="eyebrow">Knowledge</p><h2 className="page-title">فهرس المعرفة المستخدمة داخل المنصة</h2></div></section>
-      <Card title="Knowledge Files" subtitle="مأخوذة من Core Intelligence Catalog" testId="knowledge-table-card">
+      <section className="page-hero" data-testid="knowledge-hero">
+        <div>
+          <p className="eyebrow">Knowledge</p>
+          <h2 className="page-title">إدارة المعرفة من داخل المنصة</h2>
+          <p className="page-description">إنشاء وتعديل وأرشفة وحذف والبحث في المعرفة مع كشف التكرارات والتعارضات والعناصر غير المرتبطة.</p>
+        </div>
+      </section>
+      {error ? <p className="error-text" data-testid="knowledge-error-text">{error}</p> : null}
+
+      <section className="stats-grid" data-testid="knowledge-stats-grid">
+        {[
+          ['إجمالي العناصر', summary.total ?? 0],
+          ['العناصر النشطة', summary.active ?? 0],
+          ['العناصر المؤرشفة', summary.archived ?? 0],
+          ['التكرارات المكتشفة', summary.duplicates ?? 0],
+        ].map(([label, value], index) => (
+          <div className="stat-card" key={String(label)} data-testid={`knowledge-stat-${index}`}>
+            <div>
+              <p className="stat-card__label">{label}</p>
+              <strong className="stat-card__value">{value}</strong>
+            </div>
+          </div>
+        ))}
+      </section>
+
+      <div className="content-grid content-grid--two" data-testid="knowledge-management-grid">
+        <Card
+          title={selectedItem ? 'Edit Knowledge' : 'Create Knowledge'}
+          subtitle="تعديل مباشر على مصدر الحقيقة الحالي"
+          testId="knowledge-editor-card"
+          action={<Button variant="secondary" onClick={startCreate} data-testid="knowledge-new-item-button">New Item</Button>}
+        >
+          <div className="form-grid">
+            <FieldGroup label="Path" testId="knowledge-path-field">
+              <TextInput value={form.path} onChange={(event) => setForm({ ...form, path: event.target.value })} testId="knowledge-path-input" />
+            </FieldGroup>
+            <FieldGroup label="Title" testId="knowledge-title-field">
+              <TextInput value={form.title} onChange={(event) => setForm({ ...form, title: event.target.value })} testId="knowledge-title-input" />
+            </FieldGroup>
+            <FieldGroup label="Category" testId="knowledge-category-field">
+              <TextInput value={form.category} onChange={(event) => setForm({ ...form, category: event.target.value })} testId="knowledge-category-input" />
+            </FieldGroup>
+            <FieldGroup label="Tags" testId="knowledge-tags-field">
+              <TextInput value={form.tags} onChange={(event) => setForm({ ...form, tags: event.target.value })} testId="knowledge-tags-input" />
+            </FieldGroup>
+            <FieldGroup label="Body" testId="knowledge-body-field">
+              <TextArea rows={16} value={form.body} onChange={(event) => setForm({ ...form, body: event.target.value })} testId="knowledge-body-input" />
+            </FieldGroup>
+          </div>
+          <div className="button-row">
+            <Button onClick={saveItem} disabled={loading} data-testid="knowledge-save-button">{selectedItem ? 'Update Knowledge' : 'Create Knowledge'}</Button>
+          </div>
+        </Card>
+
+        <Card title="Knowledge Diagnostics" subtitle="كشف المخاطر المعرفية الحالية" testId="knowledge-diagnostics-card">
+          <div className="metric-list">
+            <div data-testid="knowledge-diagnostics-duplicates"><span>Duplicate Groups</span><strong>{diagnostics?.duplicates.length ?? 0}</strong></div>
+            <div data-testid="knowledge-diagnostics-conflicts"><span>Conflict Groups</span><strong>{diagnostics?.conflicts.length ?? 0}</strong></div>
+            <div data-testid="knowledge-diagnostics-orphans"><span>Orphan Items</span><strong>{diagnostics?.orphan_items.length ?? 0}</strong></div>
+          </div>
+          <div className="pill-list" data-testid="knowledge-diagnostics-list">
+            {(diagnostics?.duplicates ?? []).slice(0, 4).map((item, index) => (
+              <span className="data-pill" key={`duplicate-${index}`} data-testid={`knowledge-duplicate-pill-${index}`}>{item.path}</span>
+            ))}
+            {(diagnostics?.conflicts ?? []).slice(0, 4).map((item, index) => (
+              <span className="data-pill" key={`conflict-${index}`} data-testid={`knowledge-conflict-pill-${index}`}>{item.path}</span>
+            ))}
+            {(diagnostics?.orphan_items ?? []).slice(0, 4).map((item, index) => (
+              <span className="data-pill" key={`orphan-${index}`} data-testid={`knowledge-orphan-pill-${index}`}>{item.path}</span>
+            ))}
+          </div>
+        </Card>
+      </div>
+
+      <Card title="Knowledge Inventory" subtitle="بحث وإدارة وتشخيص جميع عناصر المعرفة الحالية" testId="knowledge-table-card">
+        <div className="form-grid" style={{ marginBottom: '1rem' }}>
+          <FieldGroup label="Search" testId="knowledge-search-field">
+            <TextInput value={search} onChange={(event) => setSearch(event.target.value)} testId="knowledge-search-input" />
+          </FieldGroup>
+        </div>
         <DataTable
           testId="knowledge-table"
-          rows={rows}
+          rows={filteredItems}
           columns={[
-            { key: 'index', label: '#', render: (row) => row.index },
-            { key: 'file', label: 'File', render: (row) => row.file },
+            { key: 'title', label: 'Title', render: (row) => row.title },
+            { key: 'path', label: 'Path', render: (row) => row.path },
             { key: 'category', label: 'Category', render: (row) => row.category },
+            { key: 'status', label: 'Status', render: (row) => row.status },
+            { key: 'updated', label: 'Last Updated', render: (row) => new Date(row.last_updated_at).toLocaleString() },
+            { key: 'signals', label: 'Signals', render: (row) => [row.duplicate_paths.length ? 'duplicate' : '', row.conflict_paths.length ? 'conflict' : '', row.is_orphan ? 'orphan' : ''].filter(Boolean).join(' · ') || 'healthy' },
+            {
+              key: 'actions',
+              label: 'Actions',
+              render: (row) => (
+                <div className="pill-list" data-testid={`knowledge-row-actions-${row.item_id}`}>
+                  <Button variant="secondary" onClick={() => startEdit(row)} data-testid={`knowledge-edit-${row.item_id}`}>Edit</Button>
+                  <Button variant="ghost" onClick={() => archiveItem(row)} data-testid={`knowledge-archive-${row.item_id}`}>{row.status === 'archived' ? 'Activate' : 'Archive'}</Button>
+                  <Button variant="ghost" onClick={() => deleteItem(row)} data-testid={`knowledge-delete-${row.item_id}`}>Delete</Button>
+                </div>
+              ),
+            },
           ]}
         />
       </Card>

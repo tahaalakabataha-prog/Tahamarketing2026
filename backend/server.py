@@ -18,6 +18,16 @@ from ai.provider_models import (
 from business_process.process_models import ProcessStateView
 from core_intelligence.engine import CoreIntelligenceEngine
 from core_intelligence.models import IntelligenceRequest, IntelligenceResponse
+from knowledge_management.models import (
+    KnowledgeArchiveRequest,
+    KnowledgeCollectionResponse,
+    KnowledgeDiagnosticsResponse,
+    KnowledgeItem,
+    KnowledgeSearchRequest,
+    KnowledgeSystemSyncResponse,
+    KnowledgeUpsertRequest,
+)
+from knowledge_management.service import KnowledgeManagementService
 from orchestrator.orchestrator import MarketingOrchestrator
 from services.customer_intelligence_service import CustomerAnalyzeRequest, CustomerAnalyzeResponse
 from services.growth_models import (
@@ -40,6 +50,7 @@ engine = CoreIntelligenceEngine(Path(__file__).resolve().parent.parent)
 provider_manager = ProviderManager()
 ai_gateway = AIGateway(provider_manager=provider_manager)
 marketing_orchestrator = MarketingOrchestrator(engine)
+knowledge_management_service = KnowledgeManagementService(Path(__file__).resolve().parent.parent, engine)
 customer_acquisition_workflow = CustomerAcquisitionWorkflow(marketing_orchestrator)
 market_analysis_workflow = MarketAnalysisWorkflow(marketing_orchestrator, "market_analysis", "/api/market/analyze", "market.analyze")
 market_opportunities_workflow = MarketAnalysisWorkflow(marketing_orchestrator, "market_opportunities", "/api/market/opportunities", "market.opportunities")
@@ -78,6 +89,74 @@ def list_business_processes() -> list[ProcessStateView]:
 @app.get("/api/business-processes/overview")
 def business_process_overview() -> dict:
     return marketing_orchestrator.process_overview()
+
+
+@app.get("/api/knowledge/items", response_model=KnowledgeCollectionResponse)
+def list_knowledge_items() -> KnowledgeCollectionResponse:
+    return knowledge_management_service.list_items()
+
+
+@app.post("/api/knowledge/search", response_model=KnowledgeCollectionResponse)
+def search_knowledge_items(payload: KnowledgeSearchRequest) -> KnowledgeCollectionResponse:
+    return knowledge_management_service.search_items(payload)
+
+
+@app.get("/api/knowledge/items/{item_id}", response_model=KnowledgeItem)
+def get_knowledge_item(item_id: str) -> KnowledgeItem:
+    try:
+        return knowledge_management_service.get_item(item_id)
+    except ValueError as error:
+        raise HTTPException(status_code=404, detail=str(error)) from error
+
+
+@app.post("/api/knowledge/items", response_model=KnowledgeItem)
+def create_knowledge_item(payload: KnowledgeUpsertRequest) -> KnowledgeItem:
+    try:
+        item = knowledge_management_service.create_item(payload)
+        engine.refresh_knowledge()
+        return item
+    except ValueError as error:
+        raise HTTPException(status_code=400, detail=str(error)) from error
+
+
+@app.put("/api/knowledge/items/{item_id}", response_model=KnowledgeItem)
+def update_knowledge_item(item_id: str, payload: KnowledgeUpsertRequest) -> KnowledgeItem:
+    try:
+        item = knowledge_management_service.update_item(item_id, payload)
+        engine.refresh_knowledge()
+        return item
+    except ValueError as error:
+        raise HTTPException(status_code=404, detail=str(error)) from error
+
+
+@app.post("/api/knowledge/items/{item_id}/archive", response_model=KnowledgeItem)
+def archive_knowledge_item(item_id: str, payload: KnowledgeArchiveRequest) -> KnowledgeItem:
+    try:
+        item = knowledge_management_service.archive_item(item_id, payload)
+        engine.refresh_knowledge()
+        return item
+    except ValueError as error:
+        raise HTTPException(status_code=404, detail=str(error)) from error
+
+
+@app.delete("/api/knowledge/items/{item_id}")
+def delete_knowledge_item(item_id: str) -> dict:
+    try:
+        result = knowledge_management_service.delete_item(item_id)
+        engine.refresh_knowledge()
+        return result
+    except ValueError as error:
+        raise HTTPException(status_code=404, detail=str(error)) from error
+
+
+@app.get("/api/knowledge/diagnostics", response_model=KnowledgeDiagnosticsResponse)
+def knowledge_diagnostics() -> KnowledgeDiagnosticsResponse:
+    return knowledge_management_service.diagnostics()
+
+
+@app.get("/api/knowledge/system-sync", response_model=KnowledgeSystemSyncResponse)
+def knowledge_system_sync() -> KnowledgeSystemSyncResponse:
+    return knowledge_management_service.system_sync()
 
 
 @app.post("/api/core-intelligence/query", response_model=IntelligenceResponse)
