@@ -1,6 +1,7 @@
 import { Activity, ArrowLeft, BrainCircuit, Cpu, Database, FileText, Lightbulb, PlayCircle, ShieldCheck } from 'lucide-react'
 import { NavLink } from 'react-router-dom'
 import { usePlatformSummary } from '../context/platform-context'
+import { uiTerminology } from '../lib/ui-terminology'
 import { Card } from '../components/ui/Card'
 import { EmptyState } from '../components/ui/EmptyState'
 import { QuickActionPanel } from '../components/ui/QuickActionPanel'
@@ -29,7 +30,7 @@ export default function DashboardPage() {
     <div className="page-stack" data-testid="dashboard-page">
       <section className="page-hero" data-testid="dashboard-hero">
         <div>
-          <p className="eyebrow">Dashboard</p>
+          <p className="eyebrow">{uiTerminology.pages.dashboard}</p>
           <h2 className="page-title" data-testid="dashboard-title">ماذا تفعل الآن؟ هذا هو ملخص المنصة التنفيذي</h2>
           <p className="page-description" data-testid="dashboard-description">
             الداشبورد لم يعد شاشة عرض فقط؛ بل يوجّهك للخطوة التالية عبر الإجراءات المقترحة، آخر العمليات، حالة النظام، وملخص المعرفة.
@@ -44,7 +45,7 @@ export default function DashboardPage() {
       <QuickActionPanel items={actionItems} testId="dashboard-quick-actions-panel" />
 
       <section className="stats-grid" data-testid="dashboard-stats-grid">
-        <StatCard icon={Activity} label="جاهزية الخلفية" value={health?.status ?? 'Unknown'} tone="accent" testId="dashboard-stat-health" />
+        <StatCard icon={Activity} label="جاهزية الخلفية" value={health?.status ?? uiTerminology.common.unknown} tone="accent" testId="dashboard-stat-health" />
         <StatCard icon={Cpu} label="المزودات المتاحة" value={providers.length} testId="dashboard-stat-providers" />
         <StatCard icon={BrainCircuit} label="محركات المعرفة" value={engines.length} testId="dashboard-stat-engines" />
         <StatCard icon={Database} label="ملفات المعرفة" value={catalog?.knowledge_files.length ?? 0} testId="dashboard-stat-knowledge-files" />

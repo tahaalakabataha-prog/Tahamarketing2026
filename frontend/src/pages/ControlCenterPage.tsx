@@ -1,5 +1,6 @@
 import { Outlet } from 'react-router-dom'
 import { RouteTabs } from '../components/ui/RouteTabs'
+import { uiTerminology } from '../lib/ui-terminology'
 
 const controlCenterTabs = [
   { to: '/control-center/overview', label: 'نظرة عامة', description: 'صحة النظام وملخص الإعدادات والمعرفة.', testId: 'control-center-tab-overview' },
@@ -11,7 +12,7 @@ export default function ControlCenterPage() {
     <div className="page-stack" data-testid="control-center-page">
       <section className="page-hero" data-testid="control-center-hero">
         <div>
-          <p className="eyebrow">مركز التحكم</p>
+          <p className="eyebrow">{uiTerminology.pages.controlCenter}</p>
           <h2 className="page-title">منطقة الإدارة الموحدة للمنصة</h2>
           <p className="page-description">بدل توزيع الإعدادات والإدارة على صفحات منفصلة، تم جمعها هنا في مركز تحكم واحد يدعم المتابعة اليومية والتحكم الإداري الكامل.</p>
         </div>

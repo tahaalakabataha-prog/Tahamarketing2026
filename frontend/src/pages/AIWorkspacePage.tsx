@@ -1,6 +1,7 @@
 import { Bot, Lightbulb, Rocket, SearchCheck } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { api } from '../lib/api'
+import { uiTerminology } from '../lib/ui-terminology'
 import { Button } from '../components/ui/Button'
 import { Card } from '../components/ui/Card'
 import { EmptyState } from '../components/ui/EmptyState'
@@ -69,7 +70,7 @@ export default function AIWorkspacePage() {
       setResult(response)
       await refresh()
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'تعذر تشغيل المهمة.')
+      setError(err instanceof Error ? err.message : uiTerminology.messages.runTaskFailed)
     } finally {
       setLoading(false)
     }
@@ -79,9 +80,9 @@ export default function AIWorkspacePage() {
     <div className="page-stack" data-testid="ai-workspace-page">
       <section className="page-hero" data-testid="ai-workspace-hero">
         <div>
-          <p className="eyebrow">مساحة العمل</p>
+          <p className="eyebrow">{uiTerminology.pages.workspace}</p>
           <h2 className="page-title">ابدأ من هنا وشغّل أهم العمليات بأقل عدد من الخطوات</h2>
-          <p className="page-description">مساحة العمل أصبحت نقطة القيادة الرئيسية: تستقبل الطلب، تمرره عبر Pipeline موحد، ثم تعرض التحليل والتوصيات وخطة النمو والعمليات المنفذة كلها داخل نفس المساحة.</p>
+          <p className="page-description">مساحة العمل أصبحت نقطة القيادة الرئيسية: تستقبل الطلب، تمرره عبر مسار موحّد، ثم تعرض التحليل والتوصيات وخطة النمو والعمليات المنفذة كلها داخل نفس المساحة.</p>
         </div>
         <div className="hero-status" data-testid="workspace-hero-status">
           <StatusPill label="آخر عملية" value={recentProcess?.name ?? 'لا توجد تشغيلات بعد'} testId="workspace-hero-last-process" />
@@ -93,7 +94,7 @@ export default function AIWorkspacePage() {
 
       <div className="content-grid content-grid--two" data-testid="ai-workspace-grid">
         <Card title="ابدأ مهمة جديدة" subtitle="أدخل أقل قدر من المعلومات ثم شغّل المسار الموحد" testId="ai-workspace-form-card">
-          <SectionHeader eyebrow="الخطوة 1" title="ما الطلب الذي تريد تشغيله الآن؟" description="اكتب الطلب مرة واحدة، وسيقوم الـ Unified Request Pipeline بتحليله واختيار القدرات والعملية المناسبة تلقائيًا." testId="workspace-form-header" />
+          <SectionHeader eyebrow="الخطوة 1" title="ما الطلب الذي تريد تشغيله الآن؟" description="اكتب الطلب مرة واحدة، وسيقوم المسار الموحّد بتحليله واختيار القدرات والعملية المناسبة تلقائيًا." testId="workspace-form-header" />
           <div className="form-grid">
             <FieldGroup label="الهدف" testId="workspace-objective-field">
               <TextArea value={objective} onChange={(event) => setObjective(event.target.value)} rows={4} testId="workspace-objective-input" />
@@ -106,7 +107,7 @@ export default function AIWorkspacePage() {
             </FieldGroup>
           </div>
           <div className="button-row">
-            <Button onClick={handleRun} disabled={loading} data-testid="workspace-run-button">{loading ? 'جارٍ التشغيل...' : 'شغّل المهمة الآن'}</Button>
+            <Button onClick={handleRun} disabled={loading} data-testid="workspace-run-button">{loading ? uiTerminology.common.running : 'شغّل المهمة الآن'}</Button>
           </div>
           {error ? <p className="error-text" data-testid="workspace-error-text">{error}</p> : null}
         </Card>
@@ -174,7 +175,7 @@ export default function AIWorkspacePage() {
               </div>
             </Card>
 
-            <Card title="خطة النمو" subtitle="مخرجات Growth Workflow داخل Workspace نفسه" testId="workspace-growth-plan-card">
+            <Card title="خطة النمو" subtitle="مخرجات مسار النمو داخل مساحة العمل نفسها" testId="workspace-growth-plan-card">
               <div className="metric-list">
                 <div data-testid="workspace-growth-plan-decision"><span>قرار النمو</span><strong>{result.growth_plan.decision}</strong></div>
                 <div data-testid="workspace-growth-plan-sales"><span>المبيعات</span><strong>{result.growth_plan.sales.sales_summary ?? '—'}</strong></div>
@@ -183,7 +184,7 @@ export default function AIWorkspacePage() {
               </div>
             </Card>
 
-            <Card title="العمليات المنفذة" subtitle="ما الذي شغّله الـ Pipeline فعليًا؟" testId="workspace-executed-processes-card">
+            <Card title="العمليات المنفذة" subtitle="ما الذي شغّله المسار الموحّد فعليًا؟" testId="workspace-executed-processes-card">
               <div className="route-readiness-list">
                 {result.executed_processes.map((item, index) => (
                   <div key={`${item.process_id}-${index}`} className="route-readiness-item" data-testid={`workspace-executed-process-${index}`}>

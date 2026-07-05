@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { api } from '../lib/api'
+import { uiTerminology } from '../lib/ui-terminology'
 import { Button } from '../components/ui/Button'
 import { Card } from '../components/ui/Card'
 import { DataTable } from '../components/ui/DataTable'
@@ -28,7 +29,7 @@ export default function ProvidersPage() {
       const response = await api.get<Provider[]>('/ai/providers')
       setProviders(response)
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'تعذر تحميل المزودات.')
+      setError(err instanceof Error ? err.message : uiTerminology.messages.loadProvidersFailed)
     } finally {
       setLoading(false)
     }
@@ -42,11 +43,11 @@ export default function ProvidersPage() {
     <div className="page-stack" data-testid="providers-page">
       <section className="page-hero" data-testid="providers-hero">
         <div>
-          <p className="eyebrow">مزودو الذكاء</p>
+          <p className="eyebrow">{uiTerminology.pages.aiProviders}</p>
           <h2 className="page-title">أدر مزودي الذكاء من داخل مركز التحكم</h2>
           <p className="page-description">تم نقل مزودي الذكاء إلى مركز التحكم حتى تبقى إدارة النظام في مكان واحد بدل التوزيع على صفحات منفصلة.</p>
         </div>
-        <Button variant="secondary" onClick={fetchProviders} data-testid="providers-refresh-button">{loading ? 'جارٍ التحديث...' : 'تحديث القائمة'}</Button>
+        <Button variant="secondary" onClick={fetchProviders} data-testid="providers-refresh-button">{loading ? `${uiTerminology.common.loading}` : 'تحديث القائمة'}</Button>
       </section>
       {error ? <p className="error-text" data-testid="providers-error-text">{error}</p> : null}
       <Card title="سجل المزودات" subtitle="مرتبط مباشرة بـ API المزودات الحالية" testId="providers-table-card">
