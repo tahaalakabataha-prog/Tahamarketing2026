@@ -1,0 +1,29 @@
+{
+  "summary": "Mobile drawer bug from iteration 6 is FIXED and verified. Retested at 390x844: closed sidebar rect = {left:390,right:710} (fully off-canvas to the right), menu toggle opens the drawer WITHOUT force (adds sidebar--open, rect becomes {left:70,right:390}), backdrop tap at (20,400) closes it, and clicking nav-link-intelligence navigates to /intelligence/customers AND closes the drawer. Desktop 1440x900 layout verified: sidebar sits on physical RIGHT (left:1120,right:1440), main workspace occupies left (0-1140), header search + theme toggle + notifications dropdown all function; theme toggle flips data-theme and persists to localStorage 'tmb-theme'. All 5 API-triggering buttons still call their backend endpoints: workspace-run-button, customer-run-analysis-button, market-run-analysis-button, recommendations-run-button (route /intelligence/growth), providers-refresh-button. workspace-top-quick-actions renders on '/' and is hidden (hidden attr placeholder) on other routes. Dark mode contrast on /operations/knowledge is excellent (bg #0A0D18, text #EEF0F8, headings #EEF0F8) and providers page renders cleanly. 0 console errors captured across all pages in both themes.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": []
+  },
+  "test_report_links": [
+    "/app/test_reports/iteration_7_mobile_after_nav.jpeg",
+    "/app/test_reports/iteration_7_desktop_root.jpeg",
+    "/app/test_reports/iteration_7_dark_knowledge.jpeg",
+    "/app/test_reports/iteration_7_dark_providers.jpeg"
+  ],
+  "action_items": [],
+  "critical_code_review_comments": [
+    "Mobile drawer fix is correct: inset-inline-start:0 (physical right in RTL) + translateX(100%) now moves sidebar off-canvas to the right; header z-index:70 keeps toggle above backdrop (z-index:55). Desktop grid uses `var(--sidebar-w) 1fr` with .shell-main{grid-column:2}, placing sidebar visually on the physical right in RTL — consistent with the mobile menu-toggle side. Layout is coherent.",
+    "Minor (pre-existing, non-blocking): nav-link testid still uses `.replace('/','').replace('/','-')` which handles only the first two slashes. Fine today (no top-level routes have >1 slash) but replace with `.replace(/^\\//,'').replaceAll('/','-')` for robustness.",
+    "Minor (pre-existing): providers-refresh-button label understates its effect (triggers full platform-context refresh: health + providers + catalog + processes + knowledge). Behaviour intended but consider clarifying UI copy."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "N/A (not in scope)", "frontend": "100% — 16/16 checks passed (12 in main run + 4 in follow-up)"},
+  "test_credentials": "None required — app has no auth flow.",
+  "seed_data_creation": "None.",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Full frontend regression is green. Mobile drawer works via real pointer clicks (no force needed) at 390x844. All 5 API-triggering buttons hit their endpoints. Note: recommendations-run-button lives at /intelligence/growth (NOT /intelligence/recommendations) — my first attempt used the wrong path and re-tested successfully. Zero console errors in either theme. Dark mode contrast is excellent.",
+  "rca of the issue": "N/A — iteration 6's CRITICAL mobile drawer bug is fully resolved. Root fix: CSS now uses `inset-inline-start:0` (which resolves to physical `right:0` in the app's dir='rtl' context) paired with `transform:translateX(100%)` — the positive translate now pushes the sidebar OFF the physical right edge instead of into the viewport. Header z-index raised to 70 so the toggle stays clickable above the backdrop (z-index 55) and below only implicit modal layers. Desktop layout swapped to `grid-template-columns: var(--sidebar-w) 1fr` with `.shell-main{grid-column:2}` so the sidebar is on physical right in RTL, matching the mobile toggle side. Verified end-to-end via Playwright."
+}
