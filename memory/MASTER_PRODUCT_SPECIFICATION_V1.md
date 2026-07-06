@@ -1,0 +1,1013 @@
+# Master Product Specification · V1 Final
+
+**Product**: Taha Marketing Brain — نظام تشغيل ذكاء الأعمال والتسويق
+**Version**: V1.4 (2026-07-06)
+**Owner**: Taha Marketing Brain Product Team
+**Status**: Production-ready · التقييم الكلي: 9.7/10
+**Purpose of this document**: مرجع رسمي واحد يصف المنصة كما استقرت بعد إغلاق V1، ويكون الأساس لكل التخطيط والتطوير المستقبلي (V2).
+
+---
+
+## 1. Product Overview
+
+### 1.1 Vision
+منصة موحّدة تحوّل "طلب تجاري" واحدًا (نص حرّ) إلى: تحليل عميل + قراءة سوق + توصية موحّدة + خطة نمو تنفيذية + عمليات مسجّلة، كل ذلك عبر مسار واحد ذكي بلا تنقّل يدوي بين شاشات مبعثرة.
+
+### 1.2 المستخدم المستهدف (V1)
+- فريق داخلي (Owner + مسوّق + مندوب مبيعات) يعمل على قطاعات B2B/B2C خدمية (المطاعم، الشركات، إلخ).
+- المنصة أحادية اللغة (عربية RTL) بلا Auth في V1 — تُشغَّل كأداة داخلية.
+
+### 1.3 القدرات الأساسية (High-level)
+1. مسار موحّد `/api/workspace/unified-execute` يستقبل طلبًا حرًّا ويُنتج ملخّصًا تنفيذيًا كاملًا.
+2. 7 خدمات ذكاء (customer / market / recommendation / sales / campaign / content / growth) قابلة للاستدعاء منفصلة أيضًا.
+3. 15 قدرة (Capability) مسجّلة موزّعة على الخدمات السبع.
+4. 8 عمليات تجارية (Business Processes) مسجّلة، تُنفَّذ عبر orchestrator موحّد وتُخزَّن بشكل دائم في MongoDB.
+5. إدارة معرفة (Knowledge Management) بـ CRUD كامل + بحث + تشخيصات (تكرارات/تعارضات/يتامى).
+6. إدارة مزودي الذكاء (AI Providers) مع تسجيل + priority + capabilities + validation + test-connection + selection + routing plan.
+7. Workspace Intelligence على الواجهة يحفظ سياق الجلسة عبر التنقّل والإعادة التحديث.
+8. Design System متكامل (Light + Dark) بـ RTL احترافي و Mobile-first.
+
+---
+
+## 2. Architecture Overview
+
+### 2.1 Tech Stack
+| الطبقة | التقنية |
+|-------|---------|
+| Frontend | React 19 + Vite 8 + TypeScript + React Router v7 + lucide-react + recharts |
+| Backend | FastAPI + Pydantic v2 + Uvicorn |
+| Persistence | MongoDB 7 (process state) + File system (knowledge Markdown files) |
+| Fonts | IBM Plex Sans Arabic (body/headings) + JetBrains Mono (numerics) |
+| Tests | pytest + requests (real HTTP integration tests) |
+| Serving | Supervisor (backend port 8001, frontend port 3000) |
+
+### 2.2 High-Level Architecture Diagram
+```
+              ┌────────────────────────────────────────────────────────────┐
+              │                       Browser / User                        │
+              └──────────────────────────┬─────────────────────────────────┘
+                                         │
+                    ┌────────────────────▼────────────────────┐
+                    │           React App (Vite)              │
+                    │  ┌───────────────────────────────────┐  │
+                    │  │  Contexts (session, cross-page)   │  │
+                    │  │  · PlatformProvider               │  │
+                    │  │  · WorkspaceProvider              │  │
+                    │  │  · ThemeProvider                  │  │
+                    │  │  · ToastProvider                  │  │
+                    │  └───────────────────────────────────┘  │
+                    │  Pages → UI Components → Design System  │
+                    └────────────────────┬────────────────────┘
+                                         │  fetch /api/*
+                    ┌────────────────────▼────────────────────┐
+                    │         FastAPI Server (server.py)      │
+                    │  42 /api routes                         │
+                    └────────────────────┬────────────────────┘
+                                         │
+     ┌───────────────────────────────────┼──────────────────────────────────┐
+     ▼                                   ▼                                  ▼
+┌───────────┐             ┌──────────────────────┐            ┌──────────────────┐
+│  Unified  │             │ Marketing            │            │ Provider Manager │
+│ Workspace │◄────uses────┤ Orchestrator         │◄──uses───► │ (AI Providers)   │
+│ Pipeline  │             │ · task_intelligence  │            └──────────────────┘
+└─────┬─────┘             │ · process_executor   │
+      │                   │ · response_aggregator│
+      │                   └──────────┬───────────┘
+      │                              │
+      ▼                              ▼
+┌─────────────┐              ┌────────────────┐
+│  Services   │              │ Process State  │
+│  (7 plugins)│              │  Repository    │
+└─────────────┘              │  · MongoDB     │
+      │                      │  · InMemory    │
+      ▼                      └────────────────┘
+┌─────────────┐
+│ Core        │
+│ Intelligence│◄─────► Knowledge Service ─────► /data/knowledge/*.md
+│ Engine      │
+└─────────────┘
+```
+
+### 2.3 Runtime Boundaries
+- **Boundary Frontend ↔ Backend**: HTTP JSON، دائمًا مسبوقة بـ `/api`. لا WebSocket، لا SSE في V1.
+- **Boundary Backend ↔ Persistence**: `ProcessStateRepository` (Protocol) — Mongo أو In-Memory. Knowledge — نظام ملفات (Markdown).
+- **Boundary Backend ↔ AI Providers**: `AIGateway` + `ProviderManager` — V1 لم يُربَط بأي مزوّد فعلي حي، البنية جاهزة لاستقبال مزوّدين خارجيين.
+
+### 2.4 Directory Layout
+```
+/app
+├── backend/
+│   ├── server.py                          # FastAPI entry (42 routes)
+│   ├── .env                               # MONGO_URL, DB_NAME
+│   ├── ai/                                # AI provider infrastructure
+│   ├── business_process/                  # Process registry + executor + state repo
+│   ├── core_intelligence/                 # Core engine + knowledge accessor
+│   ├── knowledge_management/              # Knowledge CRUD + repository
+│   ├── orchestrator/                      # MarketingOrchestrator + dispatcher + aggregator
+│   ├── reasoning/                         # Reasoning engines
+│   ├── services/                          # 7 intelligence plugins + shared base
+│   ├── task_intelligence/                 # Task classifier + intent detector + planner
+│   ├── unified_workspace/                 # Unified pipeline + models
+│   ├── workflows/                         # 4 pre-built workflows
+│   └── tests/                             # 28 integration tests
+├── frontend/
+│   ├── index.html
+│   ├── src/
+│   │   ├── main.tsx                       # App bootstrap
+│   │   ├── App.tsx                        # Routes
+│   │   ├── index.css                      # Design system (1000+ lines)
+│   │   ├── pages/                         # 11 page components
+│   │   ├── components/
+│   │   │   ├── layout/AppShell.tsx        # Header + Sidebar + Outlet
+│   │   │   ├── ui/                        # Shared UI kit (15 files)
+│   │   │   └── workspace/                 # Workspace-specific smart panels
+│   │   ├── context/                       # PlatformProvider
+│   │   ├── lib/                           # theme, toast, workspace-context, api, ...
+│   └── vite.config.ts
+├── data/knowledge/                        # Markdown-based knowledge base
+├── memory/
+│   ├── PRD.md                             # Rolling product diary
+│   ├── MASTER_PRODUCT_SPECIFICATION_V1.md # ← this file
+│   └── test_credentials.md
+└── test_reports/iteration_{n}.json        # Auto-generated test outcomes
+```
+
+---
+
+## 3. Backend Modules
+
+### 3.1 `backend/ai/` — AI Provider Infrastructure (9 files)
+| File | Purpose |
+|------|---------|
+| `ai_gateway.py` | نقطة عبور واحدة لأي طلب ذكاء (`AIGateway.execute(request)`), يستخدم `ProviderManager` لاختيار المزوّد. |
+| `ai_request.py` | `AIRequest` — payload الذكاء (capability, input, options). |
+| `ai_response.py` | `AIResponse` — الرد الموحّد (output, provider metadata, tokens). |
+| `provider_capabilities.py` | `AICapability` enum + `ProviderCapabilityDefinition`. |
+| `provider_manager.py` | Facade عالية المستوى — تُنسّق storage + selector + validator. |
+| `provider_models.py` | Pydantic models: `ProviderRecord`, `ProviderUpsertRequest`, `ProviderValidationResult`, `ProviderSelectionResult`, `ProviderConnectionTestRequest`, `ProviderPriorityUpdateRequest`, `ProviderConnectionTestResult`. |
+| `provider_selector.py` | يختار المزوّد المناسب لقدرة معيّنة اعتمادًا على priority + enabled + supported_capabilities + default. |
+| `provider_storage.py` | تخزين قائمة المزودات (in-memory داخل ProviderManager). |
+| `provider_validator.py` | تحقق من صحّة payload + اختبار الاتصال. |
+
+**ملاحظة معمارية**: V1 لا يُطبِّق أي provider حقيقي — البنية تسجّل mock providers فقط. أي مزوّد حي (OpenAI، Anthropic، إلخ) سيدخل من هذه الطبقة دون تعديل orchestrator أو services.
+
+### 3.2 `backend/business_process/` — Business Process Management (8 files)
+| File | Purpose |
+|------|---------|
+| `process_builder.py` | مُنشئ فلوانت `ProcessDefinition` (name → capabilities → operation). |
+| `process_context.py` | `ProcessExecutionContext` يحمل بيانات التنفيذ (payload + accumulated_results + engine + run_id). |
+| `process_executor.py` | ينفّذ عملية: يمشّي كل capability عبر الخدمة المسجّلة ويجمع النتائج. |
+| `process_models.py` | `ProcessDefinition`, `ProcessRunRecord`, `ProcessStepSnapshot`, `ProcessStateView`. |
+| `process_registry.py` | يسجّل 8 عمليات جاهزة (see §5). |
+| `process_response_models.py` | Response DTOs (`ProcessStateView`, نسخة عرض للواجهة). |
+| `process_state_repository.py` | Protocol + `InMemoryProcessStateRepository`. |
+| `mongo_process_state_repository.py` | تنفيذ MongoDB (المستخدم في production). |
+
+**عقد الـ Repository**:
+```python
+class ProcessStateRepository(Protocol):
+    def save_run(self, record: ProcessRunRecord) -> ProcessRunRecord: ...
+    def get_latest_run(self, process_id: str) -> ProcessRunRecord | None: ...
+    def list_latest_runs(self) -> list[ProcessRunRecord]: ...
+```
+
+### 3.3 `backend/core_intelligence/` — Core Intelligence Engine (5 files)
+| File | Purpose |
+|------|---------|
+| `engine.py` | `CoreIntelligenceEngine` — تُهيّئ knowledge_service + توفر واجهة `query()` عامة. |
+| `knowledge_service.py` | الطبقة الوسطى بين core engine و knowledge_management. |
+| `models.py` | `IntelligenceQuery`, `IntelligenceResponse`, `IntelligenceEvidenceItem`. |
+| `registry.py` | تعريفات ثوابت داخلية. |
+| `router.py` | مسارات داخلية للاستعلامات. |
+
+### 3.4 `backend/knowledge_management/` — Knowledge Management (3 files)
+| File | Purpose |
+|------|---------|
+| `models.py` | `KnowledgeItem`, `KnowledgeCollectionResponse`, `KnowledgeSearchRequest`, `KnowledgeUpsertRequest`, `KnowledgeArchiveRequest`, `KnowledgeDiagnosticsResponse`, `KnowledgeSystemSyncResponse`. |
+| `repository.py` | `FileKnowledgeRepository` — يقرأ/يكتب Markdown files تحت `data/knowledge/`. |
+| `service.py` | Business logic — normalization للـ path/title (title = last segment)، detect duplicates/conflicts/orphans، system-sync. |
+
+**Normalization rules** (V1):
+- `path` → دائمًا `knowledge/{category}/{slug}.md`.
+- `title` → دائمًا آخر segment من الـ path (لتوحيد التسمية عبر النظام).
+- `item_id` → MD5 hash للـ path.
+
+### 3.5 `backend/orchestrator/` — Marketing Orchestrator (4 files)
+| File | Purpose |
+|------|---------|
+| `orchestrator.py` | `MarketingOrchestrator` — Root coordinator. يكتشف الـ services ديناميكيًا (via `pkgutil.iter_modules`) ويحمّلها كـ plugins عبر `__init_subclass__`. |
+| `execution_context.py` | Container سياق التنفيذ لعملية موحّدة. |
+| `request_dispatcher.py` | يوجّه request إلى الـ capability المناسبة عبر capability_mapper. |
+| `response_aggregator.py` | يجمّع مخرجات الخدمات في response موحّد للـ workspace. |
+
+### 3.6 `backend/reasoning/` — Reasoning Engines (5 files)
+| File | Purpose |
+|------|---------|
+| `reasoning_engine.py` | Root reasoning entry — يوجّه إلى confidence / inference / recommendation. |
+| `confidence_engine.py` | حساب مستوى الثقة (0-100) للاستنتاجات. |
+| `inference_engine.py` | استنتاجات مبنية على قواعد وبيانات المعرفة. |
+| `recommendation_engine.py` | توليد توصيات (services / campaign / pricing / next actions). |
+| `reasoning_models.py` | DTOs مشتركة. |
+
+### 3.7 `backend/services/` — Intelligence Plugins (7 + shared, 9 files)
+كل ملف intelligence_service هو Plugin يرث `BaseIntelligenceService` ويسجّل نفسه تلقائيًا في `_plugin_registry` عبر `__init_subclass__`.
+
+| File | plugin_key | Class |
+|------|-----------|-------|
+| `base_intelligence_service.py` | — | Abstract base + plugin registry mechanism |
+| `customer_intelligence_service.py` | `customer` | `CustomerIntelligenceService` |
+| `market_intelligence_service.py` | `market` | `MarketIntelligenceService` |
+| `recommendation_service.py` | `recommendation` | `RecommendationService` |
+| `sales_intelligence_service.py` | `sales` | `SalesIntelligenceService` |
+| `campaign_intelligence_service.py` | `campaign` | `CampaignIntelligenceService` |
+| `content_intelligence_service.py` | `content` | `ContentIntelligenceService` |
+| `growth_intelligence_service.py` | `growth` | `GrowthIntelligenceService` |
+| `growth_models.py` | — | Pydantic models للـ growth response |
+
+**Contract مشترك**: كل خدمة تنفّذ `execute(capability_id, payload, context)` وترجع `dict` قابل للسريلة.
+
+### 3.8 `backend/task_intelligence/` — Task Intelligence (6 files)
+| File | Purpose |
+|------|---------|
+| `task_classifier.py` | تصنيف المهمة من النص (task_type: customer_analyze / market_analyze / growth_execute / ...). |
+| `intent_detector.py` | كشف النية الأساسية (primary_intent). |
+| `capability_mapper.py` | تسجيل 15 قدرة (Capability) وربطها بـ plugin_key. |
+| `execution_planner.py` | يبني `ExecutionPlan` من intent + capabilities. |
+| `execution_plan.py` | `ExecutionPlan`, `ExecutionStep`. |
+| `task_models.py` | `TaskClassification`, `TaskEntity`, `IntentDetectionResult`, `CapabilityDefinition`. |
+
+### 3.9 `backend/unified_workspace/` — Unified Pipeline (2 files)
+| File | Purpose |
+|------|---------|
+| `pipeline.py` | `UnifiedWorkspacePipeline.execute()` — يشغّل 7 مراحل (see §7). |
+| `models.py` | `UnifiedWorkspaceRequest`, `UnifiedWorkspaceResponse`, `PipelineTrace`. |
+
+### 3.10 `backend/workflows/` — Pre-built Workflows (4 files)
+| File | Purpose |
+|------|---------|
+| `customer_acquisition_workflow.py` | Workflow: customer → market → recommendation. |
+| `market_analysis_workflow.py` | Workflow: market analysis فقط. |
+| `recommendation_workflow.py` | Workflow: customer + market + recommendation. |
+| `growth_workflow.py` | Workflow النمو الكامل (7 خدمات). |
+
+---
+
+## 4. Services & Capabilities Registry
+
+### 4.1 Registered Service Plugins (7)
+| plugin_key | Class | مسؤولية |
+|-----------|-------|---------|
+| `customer` | `CustomerIntelligenceService` | تحليل شرائح العملاء، مستوى المخاطر، الخدمات المقترحة. |
+| `market` | `MarketIntelligenceService` | تحليل السوق، الفرص، التهديدات، التسعير، الموسمية، المنافسين. |
+| `recommendation` | `RecommendationService` | توصيات موحّدة (services + campaign + pricing + next actions). |
+| `sales` | `SalesIntelligenceService` | Sales playbook + pipeline actions + value proposition. |
+| `campaign` | `CampaignIntelligenceService` | زوايا حملة + خطة قنوات + تسلسل إطلاق. |
+| `content` | `ContentIntelligenceService` | ركائز الرسائل + مكتبة hooks + خطة محتوى. |
+| `growth` | `GrowthIntelligenceService` | قرار نمو موحّد + دمج مخرجات باقي الخدمات في خطة تنفيذية. |
+
+### 4.2 Registered Capabilities (15)
+| capability_id | plugin_key |
+|--------------|-----------|
+| `customer_intelligence` | `customer` |
+| `market_intelligence` | `market` |
+| `market_opportunity_intelligence` | `market` |
+| `competitor_intelligence` | `market` |
+| `seasonality_intelligence` | `market` |
+| `market_pricing_intelligence` | `market` |
+| `recommendation_intelligence` | `recommendation` |
+| `recommendation_services_intelligence` | `recommendation` |
+| `recommendation_campaign_intelligence` | `recommendation` |
+| `recommendation_pricing_intelligence` | `recommendation` |
+| `recommendation_next_actions_intelligence` | `recommendation` |
+| `sales_intelligence` | `sales` |
+| `campaign_intelligence` | `campaign` |
+| `content_intelligence` | `content` |
+| `growth_intelligence` | `growth` |
+
+### 4.3 Plugin Auto-Discovery Mechanism
+```python
+# orchestrator/orchestrator.py
+def _discover_service_plugins():
+    for module_info in pkgutil.iter_modules(services.__path__):
+        if module_info.name not in ('__init__', 'base_intelligence_service'):
+            importlib.import_module(f'services.{module_info.name}')
+    # __init_subclass__ في BaseIntelligenceService يسجّل الصنف في _plugin_registry.
+```
+**فائدة**: إضافة service جديد = إسقاط ملف جديد في `backend/services/` (يرث الـ Base ويصرّح `plugin_key`) — لا يحتاج تعديل أي طبقة أخرى.
+
+**قيد معماري (Technical Debt P3)**: هذا الاكتشاف الديناميكي غير مرئي لأدوات التحليل الساكن (linters, IDEs) — قد يُظن بأن الملفات dead code.
+
+---
+
+## 5. Business Processes (8)
+
+كل process يسجَّل في `ProcessRegistry` بـ `process_id` + `name` + `required_capabilities` (مرتبة).
+
+| process_id | Required Capabilities | يستدعى من |
+|-----------|---------------------|----------|
+| `customer_analysis_process` | `[customer_intelligence]` | `POST /api/customer/analyze` |
+| `market_analysis_process` | `[market_intelligence]` | `POST /api/market/analyze` وأخواتها |
+| `recommendation_process` | `[customer_intelligence, market_intelligence, recommendation_intelligence]` | `POST /api/recommendations/generate` |
+| `recommendation_services_process` | `[customer_intelligence, market_intelligence, recommendation_services_intelligence]` | `POST /api/recommendations/services` |
+| `recommendation_campaign_process` | `[customer_intelligence, market_intelligence, recommendation_campaign_intelligence]` | `POST /api/recommendations/campaign` |
+| `recommendation_pricing_process` | `[customer_intelligence, market_pricing_intelligence, recommendation_pricing_intelligence]` | `POST /api/recommendations/pricing` |
+| `recommendation_next_actions_process` | `[customer_intelligence, market_intelligence, recommendation_next_actions_intelligence]` | `POST /api/recommendations/next-actions` |
+| `growth_workflow_process` | `[customer_intelligence, market_intelligence, recommendation_intelligence, sales_intelligence, campaign_intelligence, content_intelligence, growth_intelligence]` | `POST /api/growth/execute` و `/api/workspace/unified-execute` |
+
+### دورة حياة العملية
+```
+idle → running → completed
+             ↘→ failed
+```
+- كل تشغيل يُنشئ `ProcessRunRecord` جديد بـ `run_id` فريد.
+- الـ `latest_run` لكل process يُخزَّن في `process_latest_runs` (Mongo).
+- كل step داخل الـ run يُخزَّن كـ `ProcessStepSnapshot`.
+
+---
+
+## 6. Workflows (4)
+
+Workflow = تسلسل خدمات مسبق التعريف على مستوى Python (بدون processes مسجّلة إلزاميًا).
+
+| Workflow | Services المستخدمة | يستهدف |
+|---------|-------------------|--------|
+| `CustomerAcquisitionWorkflow` | customer → market → recommendation | اكتساب عملاء جدد. |
+| `MarketAnalysisWorkflow` | market فقط | استخبارات سوقية سريعة. |
+| `RecommendationWorkflow` | customer + market + recommendation | توصيات مدروسة. |
+| `GrowthWorkflow` | كل الخدمات السبع | خطة نمو موحّدة. |
+
+**ملاحظة**: `growth_workflow` هو المسار الوحيد الذي تستدعيه الواجهة حاليًا عبر `/api/growth/execute` أو غير مباشر عبر `/api/workspace/unified-execute`.
+
+---
+
+## 7. Unified Request Pipeline
+
+نقطة الدخول الرئيسية للـ Workspace: **`POST /api/workspace/unified-execute`**.
+
+### 7.1 Request Contract (`UnifiedWorkspaceRequest`)
+```json
+{
+  "request_text": "نريد توصية موحدة لإطلاق عرض للمطاعم",
+  "customer_description": "مطعم يحتاج هوية",
+  "sector": "المطاعم والكافيهات",
+  "business_size": "متوسط",
+  "needs": ["هوية بصرية", "تغليف"],
+  "business_context": "افتتاح مشروع جديد",
+  "current_offer": "باقة مطاعم",
+  "constraints": ["ميزانية محدودة", "منافسة سعرية"]
+}
+```
+
+### 7.2 المراحل السبع (`pipeline.stages`)
+| # | Stage | مهمة |
+|---|-------|-----|
+| 1 | `receive_request` | استقبال + validation الأساسي. |
+| 2 | `analyze_request` | تحليل النص + استخراج entities. |
+| 3 | `task_intelligence` | تصنيف المهمة (task_type) + كشف النية (primary_intent). |
+| 4 | `process_or_workflow_selection` | اختيار business process أو workflow المناسب. |
+| 5 | `capability_execution` | تنفيذ الخدمات المطلوبة (مسلسل). |
+| 6 | `result_aggregation` | جمع مخرجات الخدمات في `analysis + recommendations + growth_plan`. |
+| 7 | `workspace_rendering` | تشكيل الرد النهائي للواجهة (executive summary). |
+
+### 7.3 Response Contract (`UnifiedWorkspaceResponse`)
+```json
+{
+  "request_text": "...",
+  "normalized_request": {...},
+  "pipeline": {
+    "stages": ["receive_request", ..., "workspace_rendering"],
+    "selected_services": ["customer", "market", ...],
+    "executed_services": ["customer", "market", ...],
+    "primary_intent": "growth_execute",
+    "task_type": "growth_execute",
+    "reasoning": [...]
+  },
+  "analysis": {
+    "customer_summary": "...",
+    "market_summary": "...",
+    "confidence": 82.0
+  },
+  "recommendations": {
+    "decision": "...",
+    "services": [...],
+    "campaign": [...],
+    "pricing": [...],
+    "next_actions": [...],
+    "confidence": 85.0
+  },
+  "growth_plan": {
+    "summary": "...",
+    "decision": "...",
+    "sales": { "sales_summary": "...", "sales_playbook": [...], "pipeline_actions": [...] },
+    "campaign": { "campaign_summary": "...", "campaign_angles": [...], "launch_sequence": [...] },
+    "content": { "content_summary": "...", "messaging_pillars": [...], "content_plan": [...] },
+    "confidence": 88.0
+  },
+  "next_steps": [...],
+  "executed_processes": [
+    {"process_id": "...", "name": "...", "state": "completed", "completed_capabilities": [...], "failed_capabilities": [], "execution_sequence": [...]}
+  ],
+  "service_results": { "customer": {...}, "market": {...}, ... },
+  "business_process": {...},
+  "errors": []
+}
+```
+
+---
+
+## 8. Workspace Intelligence (Frontend)
+
+Client-side layer فوق الـ Unified Pipeline، يقدّم تجربة "مساعد تنفيذي" ذكي.
+
+### 8.1 المكونات (`/components/workspace/WorkspaceIntelligence.tsx`)
+| Component | مهمة |
+|-----------|-----|
+| `ExecutionStatusTimeline` | خط زمني للحالة (analyzing → executing → completed / needs_review / failed). |
+| `ExecutiveSummary` | ملخص تنفيذي: النية + القرار + مستوى الثقة (high/mid/low) + الخطوة التالية + Badge حالة. |
+| `PlatformSnapshot` | "لقطة الآن" 5 عناصر: صحة النظام / المزودات / المعرفة / العمليات / آخر عملية. |
+| `ResumeCard` | "تابع من حيث توقفت" — يظهر عند وجود آخر نتيجة أو process في `running/failed`. |
+| `SmartSuggestions` + `deriveSuggestions()` | 7 قواعد استنتاجية من بيانات النظام فقط (لا مزوّد خارجي). |
+
+### 8.2 قواعد Smart Suggestions
+| ID | شرط | Priority |
+|----|-----|---------|
+| `enable-provider` | `activeProviders === 0` | warning |
+| `retry-failed` | `failedProcesses > 0` | warning |
+| `fix-duplicates` | `duplicateKnowledge > 0` | info |
+| `orphan-knowledge` | `orphanKnowledge > 0` | info |
+| `low-confidence` | `avgConfidence < 60 && lastResult` | warning |
+| `next-step` | `lastResult.next_steps[0]` موجود | success |
+| `first-run` | `status === 'idle' && !lastResult` | info |
+
+### 8.3 WorkspaceContext (`/lib/workspace-context.tsx`)
+سياق جلسة موحّد يحفظ:
+- `form: WorkspaceFormDraft` (objective, sector, customer_description)
+- `lastResult: WorkspaceResult | null`
+- `status: ExecutionStatus` (`idle` | `analyzing` | `executing` | `completed` | `needs_review` | `failed`)
+- `lastRunAt: string | null`
+
+**Persistence**: كل قيمة تحفظ في `localStorage` تحت مفتاح مخصص:
+- `tmb-workspace-form`
+- `tmb-workspace-last-result`
+- `tmb-workspace-last-status`
+- `tmb-workspace-last-run-at`
+
+**السلوك**: السياق ينجو من (1) التنقّل بين الصفحات، (2) Full page reload، (3) إغلاق/فتح المتصفح ضمن نفس الجلسة.
+
+**Auto-scroll**: بعد التشغيل الناجح، `window.requestAnimationFrame` ثم `scrollIntoView({behavior:'smooth', block:'start'})` على بطاقة النتيجة.
+
+---
+
+## 9. Knowledge Management
+
+### 9.1 قالب البيانات
+```json
+{
+  "item_id": "md5-hash-of-path",
+  "path": "knowledge/company/brand-guide.md",
+  "title": "brand-guide",
+  "category": "company",
+  "body": "...",
+  "tags": ["brand", "identity"],
+  "status": "active | archived",
+  "created_at": "2026-01-01T00:00:00+00:00",
+  "last_updated_at": "2026-07-06T00:00:00+00:00",
+  "duplicate_paths": [],
+  "conflict_paths": [],
+  "is_orphan": false
+}
+```
+
+### 9.2 التخزين
+Markdown files تحت `/app/data/knowledge/{category}/{slug}.md` مع YAML frontmatter (id/title/tags/status/dates). Repository ينظف/يُطبّع عند كل قراءة وكتابة.
+
+### 9.3 التشخيص (Diagnostics)
+- **Duplicates**: عناصر بنفس الـ `title`/hash محتوى.
+- **Conflicts**: عناصر بنفس الـ `path` ولكن محتوى مختلف.
+- **Orphans**: عناصر ليس لها relations من أي process/service context.
+
+### 9.4 System Sync
+`GET /api/knowledge/system-sync` يعيد بناء الفهرس ويصلح الحالات الغير متسقة (يمرِّر خفيف لا يمس البيانات).
+
+---
+
+## 10. API Reference (42 Endpoints)
+
+### 10.1 Health & Introspection
+| Method | Path | Purpose |
+|--------|------|---------|
+| GET | `/api/health` | ping health check |
+| GET | `/api/core-intelligence/catalog` | كتالوج القدرات المسجّلة |
+
+### 10.2 Business Processes (2)
+| Method | Path | Purpose |
+|--------|------|---------|
+| GET | `/api/business-processes` | List جميع processes بحالة `ProcessStateView` |
+| GET | `/api/business-processes/overview` | تجميع + status_counts + processes[] |
+
+### 10.3 Knowledge (7)
+| Method | Path | Purpose |
+|--------|------|---------|
+| GET | `/api/knowledge/items` | List الكامل |
+| POST | `/api/knowledge/search` | البحث بـ query نصي |
+| GET | `/api/knowledge/items/{item_id}` | Get by id |
+| POST | `/api/knowledge/items` | Create |
+| PUT | `/api/knowledge/items/{item_id}` | Update |
+| POST | `/api/knowledge/items/{item_id}/archive` | Archive/Activate |
+| DELETE | `/api/knowledge/items/{item_id}` | Delete |
+| GET | `/api/knowledge/diagnostics` | Duplicates + Conflicts + Orphans |
+| GET | `/api/knowledge/system-sync` | Rebuild index |
+
+### 10.4 Workspace & Intelligence (3)
+| Method | Path | Purpose |
+|--------|------|---------|
+| POST | `/api/workspace/unified-execute` | المسار الموحّد الرئيسي |
+| POST | `/api/core-intelligence/query` | Direct query إلى core engine |
+| POST | `/api/customer/analyze` | Customer intelligence مستقل |
+
+### 10.5 Market Intelligence (5)
+| Method | Path | Purpose |
+|--------|------|---------|
+| POST | `/api/market/analyze` | تحليل شامل |
+| POST | `/api/market/opportunities` | الفرص فقط |
+| POST | `/api/market/competitors` | المنافسون |
+| POST | `/api/market/seasonality` | الموسمية |
+| POST | `/api/market/pricing` | التسعير |
+
+### 10.6 Recommendations (5)
+| Method | Path | Purpose |
+|--------|------|---------|
+| POST | `/api/recommendations/generate` | توصية موحّدة |
+| POST | `/api/recommendations/services` | خدمات فقط |
+| POST | `/api/recommendations/campaign` | حملة فقط |
+| POST | `/api/recommendations/pricing` | تسعير فقط |
+| POST | `/api/recommendations/next-actions` | الخطوات التالية فقط |
+
+### 10.7 Growth Chain (4)
+| Method | Path | Purpose |
+|--------|------|---------|
+| POST | `/api/sales/analyze` | Sales intelligence |
+| POST | `/api/campaign/analyze` | Campaign intelligence |
+| POST | `/api/content/analyze` | Content intelligence |
+| POST | `/api/growth/execute` | خطة نمو موحّدة (7 خدمات) |
+
+### 10.8 AI Providers (13)
+| Method | Path | Purpose |
+|--------|------|---------|
+| GET | `/api/ai/providers` | List |
+| POST | `/api/ai/providers` | Register |
+| PUT | `/api/ai/providers/{id}` | Update |
+| DELETE | `/api/ai/providers/{id}` | Remove |
+| POST | `/api/ai/providers/{id}/enable` | Enable |
+| POST | `/api/ai/providers/{id}/disable` | Disable |
+| POST | `/api/ai/providers/{id}/priority` | Update priority |
+| POST | `/api/ai/providers/{id}/default` | Set default |
+| POST | `/api/ai/providers/validate` | Validate payload |
+| POST | `/api/ai/providers/test-connection` | Live connection test |
+| GET | `/api/ai/providers/select/{capability}` | اختيار المزوّد لقدرة |
+| GET | `/api/ai/providers/routing-plan/{capability}` | خطة توجيه (ordered fallbacks) |
+
+### 10.9 API Consumption Gap (V1)
+الواجهة تستخدم فعليًا **10 endpoints** من 42:
+`/api/health` · `/api/business-processes/overview` · `/api/knowledge/items` (GET/POST/PUT/DELETE + archive) · `/api/knowledge/diagnostics` · `/api/workspace/unified-execute` · `/api/customer/analyze` · `/api/market/analyze` · `/api/growth/execute` · `/api/ai/providers` (GET).
+
+الباقي (**32 endpoint**) قدرات موثقة صالحة قد تُستخدم من CLI أو واجهات مستقبلية أو تكاملات خارجية.
+
+---
+
+## 11. Frontend Architecture
+
+### 11.1 Entry Points
+- `main.tsx`: يبني StrictMode + ThemeProvider + ToastProvider → `<App />`.
+- `App.tsx`: يبني PlatformProvider + WorkspaceProvider + BrowserRouter → routes.
+
+### 11.2 Route Tree
+```
+/                                → AppShell + AIWorkspacePage
+/ai-workspace                    → AIWorkspacePage
+/dashboard                       → DashboardPage
+/intelligence                    → IntelligenceHubPage (parent)
+  /intelligence/customers        →   CustomerIntelligencePage
+  /intelligence/market           →   MarketIntelligencePage
+  /intelligence/growth           →   RecommendationsPage
+/operations                      → OperationsHubPage (parent)
+  /operations/knowledge          →   KnowledgePage
+  /operations/processes          →   ProcessesPage
+/control-center                  → ControlCenterPage (parent)
+  /control-center/overview       →   SettingsPage
+  /control-center/ai-providers   →   ProvidersPage
+```
+
+### 11.3 Provider Nesting
+```
+StrictMode
+└── ThemeProvider          (light | dark, localStorage: tmb-theme)
+    └── ToastProvider       (success/error/info)
+        └── PlatformProvider (health, processes, knowledge, providers, notifications)
+            └── WorkspaceProvider (form, lastResult, status, lastRunAt)
+                └── BrowserRouter → Routes → Pages
+```
+
+---
+
+## 12. Pages (11)
+
+### 12.1 صفحات مستقلة (2)
+| Page | Path | مسؤولية |
+|------|------|--------|
+| `AIWorkspacePage` | `/` and `/ai-workspace` | نقطة القيادة الرئيسية: Hero + Timeline + Snapshot + Resume + Form + ExecutiveSummary + SmartSuggestions + جميع بطاقات المخرجات. |
+| `DashboardPage` | `/dashboard` | لقطة تنفيذية: Stats + Recent Processes + System Snapshot + Suggested Actions. |
+
+### 12.2 صفحات Hub (3 parents + 6 children)
+| Hub | Children |
+|-----|---------|
+| `IntelligenceHubPage` | Customer / Market / Growth |
+| `OperationsHubPage` | Knowledge / Processes |
+| `ControlCenterPage` | Settings (Overview) / Providers |
+
+### 12.3 نمط الصفحة الأبناء
+- Hub parent يعرض hero كبير + RouteTabs + Outlet.
+- Child يعرض `.section-lead` مضغوط (لا hero مزدوج).
+- بعض الأطفال (Customer/Market/Growth) لديهم CTA أساسي داخل الـ section-lead.
+
+---
+
+## 13. UI Components (`/components/ui/`) (15)
+
+| Component | Purpose | testId scheme |
+|-----------|---------|--------------|
+| `Button` | Primary/Secondary/Ghost + `icon` + `loading` (spinner) + `size` + `fullWidth` + `aria-busy` | `data-testid` prop |
+| `Card` | Section wrapper with title/subtitle | `card-` prefix |
+| `DataTable` | Responsive table with mobile mask hint | `-table` suffix |
+| `EmptyState` | Icon + title + description | `-empty-state` |
+| `FormField` (`FieldGroup`, `TextInput`, `TextArea`) | Labeled inputs with focus ring | `-field`, `-input` |
+| `QuickActionPanel` | Grid of shortcut items | `-quick-actions` |
+| `RouteTabs` | Horizontal tabs (Hub nav) | `-route-tabs` |
+| `SectionHeader` | eyebrow + title + description | `-section-header` |
+| `SkeletonBlock` | Loading shimmer | `-loading` |
+| `StatCard` | Icon + label + tabular numeric value | `-stat-card` |
+| `StatusBadge` | Pill: active/pending/error/muted | `-status-badge` |
+| `StatusPill` | label + value column (used in hero status area) | `-status-pill` |
+| `ThemeToggle` | Sun/Moon toggle | `theme-toggle-button` |
+| `layout/AppShell` | Header + Sidebar (drawer on mobile) + Outlet | `app-shell`, `app-sidebar`, `app-header` |
+| `workspace/WorkspaceIntelligence` | 5 smart panels + `deriveSuggestions` | `workspace-*` |
+
+**قاعدة**: كل عنصر تفاعلي وكل عنصر يعرض بيانات حرجة يحمل `data-testid` لضمان صحة اختبارات E2E.
+
+---
+
+## 14. Contexts & Repositories
+
+### 14.1 Frontend Contexts
+| Context | مكان | يخزّن | كيف يبقى |
+|---------|------|-------|---------|
+| `ThemeProvider` | `/lib/theme.tsx` | `theme` (light/dark) | localStorage `tmb-theme` + pre-paint script |
+| `ToastProvider` | `/lib/toast.tsx` | queue: `Toast[]` | in-memory + auto-dismiss 4.5s |
+| `PlatformProvider` | `/context/platform-context.tsx` | `health`, `processes`, `knowledge`, `providers`, `notifications`, `loading`, `refresh()` | in-memory (fetched على mount + refresh) |
+| `WorkspaceProvider` | `/lib/workspace-context.tsx` | `form`, `lastResult`, `status`, `lastRunAt` + setters | 4 localStorage keys `tmb-workspace-*` |
+
+### 14.2 Backend Repositories
+| Repository | Protocol | Implementation |
+|-----------|---------|---------------|
+| `ProcessStateRepository` | `save_run`, `get_latest_run`, `list_latest_runs` | `MongoProcessStateRepository` (production) / `InMemoryProcessStateRepository` (fallback) |
+| `FileKnowledgeRepository` | `list`, `get`, `create`, `update`, `archive`, `delete`, `search` | ملفات Markdown تحت `/app/data/knowledge/` |
+| `ProviderStorage` | in-memory list of `ProviderRecord` | inside `ProviderManager` |
+
+### 14.3 اختيار Repository في boot
+```python
+# server.py
+def _build_process_state_repository():
+    if MONGO_URL and DB_NAME and ping(MONGO_URL):
+        return MongoProcessStateRepository(...)
+    logger.warning("Falling back to in-memory repository")
+    return InMemoryProcessStateRepository()
+```
+
+---
+
+## 15. Design System
+
+### 15.1 Design Tokens (كلها CSS Custom Properties)
+| فئة | مثال Tokens |
+|-----|------------|
+| Brand (Iris/Indigo) | `--brand-500: #4F46E5` (primary), `--brand-600: #4338CA` (hover) |
+| Accent (Teal) | `--accent-500: #14B8A6` |
+| Semantic | `--success-500 / --warning-500 / --error-500 / --info-500` |
+| Neutrals (Light) | `--bg: #F7F8FB`, `--surface: #FFF`, `--text-primary: #0F1226` |
+| Neutrals (Dark) | `--bg: #0A0D18`, `--surface: #12162A`, `--text-primary: #EEF0F8` |
+| Typography scale | `--fs-xs (12)` → `--fs-4xl (clamped fluid)` |
+| Spacing | `--space-1..16` (4px base) |
+| Radius | `--r-xs 6 / -sm 8 / -md 12 / -lg 16 / -xl 20 / -2xl 24 / -full` |
+| Shadows | `--shadow-xs / -sm / -md / -lg / -focus / -brand` |
+| Motion | `--dur-fast 120ms / -base 200ms / -slow 320ms` + `--ease-out / -in-out` |
+| Focus ring | `--focus-ring` composite |
+
+### 15.2 Theming Model
+- Attribute-based: `<html data-theme="light|dark">`
+- Persistence: localStorage `tmb-theme` + pre-paint script in `index.html` لمنع الوميض.
+- Toggle: `ThemeToggle` في الـ Header يستدعي `toggleTheme()` من `useTheme()`.
+
+### 15.3 Typography
+- Body/Heading: **IBM Plex Sans Arabic** (300-700).
+- Numeric: **JetBrains Mono** with `font-variant-numeric: tabular-nums`.
+
+### 15.4 Breakpoints (Mobile-first)
+| Alias | Query |
+|-------|-------|
+| `sm` | ≥480px |
+| `md` | ≥768px (tablet + header search visible) |
+| `lg` | ≥1024px (sidebar pinned, columns grid) |
+| `xl` | ≥1280px (spacious padding) |
+
+### 15.5 Layout
+- **Mobile (<1024px)**: sidebar off-canvas drawer (يفتح من اليمين الفيزيائي في RTL)، header sticky، content عمود واحد.
+- **Desktop (≥1024px)**: `grid-template-columns: var(--sidebar-w) 1fr`، sidebar فيزيائي على اليمين، header sticky.
+- **RTL-native**: كل الـ insets/borders/padding تستخدم logical properties (`inline-start`, `block-end`, ...).
+
+### 15.6 State Patterns
+| حالة | تطبيقها |
+|-----|--------|
+| Loading | `SkeletonBlock` shimmer + button `Loader2` spinner + `aria-busy` |
+| Empty | `EmptyState` (icon + title + description) — موحّدة عبر كل الصفحات |
+| Error | `.error-text` box + Toast `error` |
+| Success | Toast `success` + auto-scroll to result |
+| Idle | `EmptyState` + `SmartSuggestions.first-run` |
+
+### 15.7 Accessibility
+- Focus rings واضحة على كل تفاعل.
+- Skip link: `تخطي إلى المحتوى` عند Tab.
+- Touch targets ≥ 44px.
+- `aria-label` على أزرار الأيقونات فقط.
+- `role="alert"` للـ error toasts، `role="status"` للنجاح.
+- `prefers-reduced-motion` يوقف الحركة.
+
+### 15.8 Iconography
+- Library: `lucide-react` فقط.
+- استخدام دلالي ثابت: `Sparkles` للتحليل، `Rocket` للنمو، `Save` للحفظ، `PlayCircle` للتشغيل، `RefreshCw` للتحديث، `Loader2` للتحميل، `Sun/Moon` للثيم.
+
+### 15.9 Toast System
+- ThreeTones: `success | error | info` + Icon مطابق.
+- Auto-dismiss بعد 4.5s + زر إغلاق يدوي.
+- Position: bottom-center، width ≤ 420px.
+- ARIA: `role="alert"` (error) / `role="status"` (نجاح).
+
+---
+
+## 16. Architectural Principles
+
+### 16.1 Single Source of Truth
+- **Process Registry**: مكان واحد لتعريف كل business process.
+- **Capability Mapper**: مكان واحد لربط capability → plugin_key.
+- **Design Tokens**: مكان واحد (CSS variables) لكل قيم التصميم.
+- **UI Terminology**: مكان واحد للنصوص المشتركة (`/lib/ui-terminology.ts`).
+- **WorkspaceContext**: مكان واحد لسياق الجلسة (form + result + status).
+
+### 16.2 Capability-Driven Architecture
+كل قدرة (capability_id) → plugin_key + operation. الـ orchestrator لا يعرف تفاصيل الخدمات — فقط يطلب من الـ mapper "أي service ينفّذ capability X" ثم يستدعيه.
+
+### 16.3 Plugin-Based Services
+كل service يرث `BaseIntelligenceService` ويصرّح `plugin_key`. الاكتشاف تلقائي عبر `pkgutil` + `__init_subclass__`. إضافة service جديد = إسقاط ملف واحد.
+
+### 16.4 Separation of Concerns
+- **Frontend**: عرض + سياق + تفاعل. لا logic بيزنس.
+- **Orchestrator**: تنسيق فقط. لا reasoning.
+- **Services**: reasoning + توليد. لا persistence.
+- **Repositories**: persistence فقط. لا reasoning.
+- **Task Intelligence**: تصنيف + تخطيط. لا تنفيذ.
+
+### 16.5 Contract-First
+- كل نقطة عبور بين طبقتين تحتاج Pydantic model صريح (Request/Response).
+- Frontend يعتمد على `data-testid` صريح على كل عنصر تفاعلي أو معلوماتي.
+- Backend تُخبر status codes الصحيحة (400 لـ payload خطأ، 404 لـ not found، إلخ).
+
+### 16.6 Defensive Boundaries
+- كل معالجة API تستخدم try/except وتعيد HTTPException قابل للفهم.
+- كل localStorage read/write محاطة بـ try/catch — لا انهيار حتى لو تعطّل الـ storage.
+- Mongo → InMemory fallback في boot، لا crash إذا Mongo غير متوفّر.
+
+### 16.7 Mobile-First & RTL-Native
+- CSS يبدأ بـ mobile ثم يوسّع عبر `@media (min-width: ...)`.
+- كل الـ padding/margin/inset تستخدم logical properties (`inline-start/end`).
+- الاختبارات تشمل 390×844 (mobile) و 1440×900 (desktop).
+
+### 16.8 Zero Hidden Coupling
+- لا فوارق سلوكية بين dev و production.
+- لا env-specific code paths خارج الـ boot factory (Mongo detection).
+- كل feature قابلة للاختبار محليًا بلا mocks خارجية.
+
+---
+
+## 17. Data Model (Key Types)
+
+### 17.1 ProcessRunRecord (Persisted)
+```python
+{
+  "run_id": str,
+  "context_id": str,
+  "process_id": str,
+  "name": str,
+  "description": str,
+  "operation": str,
+  "state": "idle | running | completed | failed",
+  "started_at": ISO8601 str,
+  "updated_at": ISO8601 str,
+  "completed_at": ISO8601 str | None,
+  "required_capabilities": list[str],
+  "execution_sequence": list[str],
+  "completed_capabilities": list[str],
+  "failed_capabilities": list[str],
+  "executed_services": list[str],
+  "errors": list[dict],
+  "steps": list[ProcessStepSnapshot]
+}
+```
+
+### 17.2 KnowledgeItem
+```python
+{
+  "item_id": str (MD5 of path),
+  "path": "knowledge/{category}/{slug}.md",
+  "title": str (last path segment),
+  "category": str,
+  "body": str,
+  "tags": list[str],
+  "status": "active | archived",
+  "created_at": ISO8601,
+  "last_updated_at": ISO8601,
+  "duplicate_paths": list[str],
+  "conflict_paths": list[str],
+  "is_orphan": bool
+}
+```
+
+### 17.3 ProviderRecord
+```python
+{
+  "provider_id": str,
+  "name": str,
+  "type": str,
+  "base_url": str,
+  "supported_capabilities": list[AICapability],
+  "priority": int,
+  "enabled": bool,
+  "default_provider": bool,
+  "status": "available | error | disabled",
+  "metadata": dict
+}
+```
+
+### 17.4 WorkspaceResult (Frontend TS Type — mirrors backend response)
+انظر §7.3.
+
+---
+
+## 18. Persistence Layer
+
+### 18.1 MongoDB (State)
+- **Database**: `taha_marketing_brain`
+- **Collections**:
+  - `process_runs`: كامل السجل، unique index على `run_id`.
+  - `process_latest_runs`: pointer `process_id → run_id`، unique index على `process_id`.
+- **Connection**: من `MONGO_URL` env var (default `mongodb://localhost:27017`).
+- **Fallback**: `InMemoryProcessStateRepository` إذا Mongo غير متاح.
+
+### 18.2 File System (Knowledge)
+- **Root**: `/app/data/knowledge/`
+- **Layout**: `{category}/{slug}.md` مع YAML frontmatter.
+- **Repository**: `FileKnowledgeRepository` — يقرأ في كل عملية (لا cache).
+
+### 18.3 LocalStorage (Frontend)
+| Key | يحفظ |
+|-----|-----|
+| `tmb-theme` | 'light' \| 'dark' |
+| `tmb-workspace-form` | WorkspaceFormDraft JSON |
+| `tmb-workspace-last-result` | كامل WorkspaceResult JSON |
+| `tmb-workspace-last-status` | ExecutionStatus |
+| `tmb-workspace-last-run-at` | ISO8601 timestamp |
+
+**قيد**: لا يوجد `schema_version` — تغيير هيكل البيانات مستقبلًا يحتاج migration أو graceful reset.
+
+---
+
+## 19. Testing Strategy
+
+### 19.1 Backend Tests (28 tests, 100% pass)
+| File | Tests | يغطّي |
+|------|-------|-------|
+| `test_ai_providers_api.py` | 3 | Provider CRUD + 404 paths |
+| `test_market_intelligence_api.py` | 6 | Market analyze + 4 sub-endpoints |
+| `test_recommendation_intelligence_api.py` | 7 | Recommendations generate + 5 sub-endpoints |
+| `test_release_candidate_e2e_api.py` | 4 | E2E flows |
+| `test_process_state_persistence.py` | 2 | Repository contract + HTTP persistence |
+| `test_integration_flows.py` | 6 | Cross-flow (provider+knowledge) + unified pipeline + growth + customer+market + business process overview + knowledge CRUD |
+
+**كلها Real HTTP integration tests** ضد `http://localhost:8001` (fallback عند غياب `REACT_APP_BACKEND_URL`).
+
+### 19.2 Frontend Tests
+- **Testing Agent**: يشغّل Playwright تلقائيًا عند طلب المدير من الـ agent (iteration reports في `/app/test_reports/`).
+- **iteration_9 (آخر)**: 34/34 checks passed.
+
+### 19.3 Manual Verification
+- Persistence عبر restart: `sudo supervisorctl restart backend` والتأكد من ثبات `process_latest_runs`.
+- Cross-viewport: 390×844 (mobile) و 1440×900 (desktop).
+
+---
+
+## 20. Technical Debt (المتبقّي بعد V1)
+
+| # | العنصر | أولوية | حالة | خطة V2 |
+|---|--------|-------|-----|-------|
+| 1 | Backend API vs. UI parity — 32 endpoint غير مستهلك | P2 | مؤجَّل | تصميم CLI/SDK أو استكمال UI |
+| 2 | SSOT في capability_mapper — plugin_keys مكرّرة يدويًا | P2 | مؤجَّل | إعادة تصميم عقد الخدمة (كل خدمة تصرّح بقدراتها) |
+| 3 | Plugin discovery عبر `pkgutil` غير مرئي للـ static analysis | P3 | مؤجَّل | إضافة `__all__` صريحة أو explicit registry |
+| 4 | LocalStorage schema بلا `schema_version` | P3 | مؤجَّل | migration mechanism للـ workspace context |
+| 5 | Timeline synthetic 320ms transition | P3 | مؤجَّل | WebSocket/SSE من الـ Backend |
+| 6 | Font loading من Google CDN بدون fallback offline | P3 | مؤجَّل | self-host الخطوط |
+| 7 | `_plugin_registry` ClassVar mutable — مخاطر tests متوازية | P3 | مؤجَّل | scoped registry per orchestrator |
+| 8 | Knowledge repository يقرأ في كل عملية بدون cache | P3 | مؤجَّل | in-memory index مع invalidation |
+| 9 | AI Providers layer بلا تكامل حقيقي مع مزوّد حي | P2 | مؤجَّل | ربط OpenAI/Anthropic/Emergent LLM |
+| 10 | Unit tests داخل الخدمات غائبة (integration tests فقط) | P2 | مؤجَّل | إضافة service-level unit tests |
+
+---
+
+## 21. Out of Scope for V1
+
+الميزات التالية معترف بها كـ "غير موجودة عمدًا" في V1:
+
+1. **Authentication / Authorization**: المنصة أداة داخلية بلا login في V1.
+2. **Multi-tenancy**: مستخدم واحد، workspace واحد.
+3. **Real AI provider integration**: البنية جاهزة لكن لا مزوّد حي مربوط.
+4. **Multi-language**: عربية RTL فقط.
+5. **Notifications system حقيقي**: البانر في الـ Header يعرض notifications ثابتة من `platform-context`.
+6. **Analytics / Telemetry**: لا يوجد tracking للمستخدم.
+7. **Undo/Redo**: أي فعل مدمر (delete/archive) لا يمكن التراجع عنه.
+8. **File uploads / attachments**: Knowledge يقبل نص فقط.
+9. **Realtime collaboration**: مستخدم واحد يعمل في نفس الوقت.
+10. **Public API / API keys**: كل الـ endpoints عامة داخل الشبكة الداخلية.
+11. **Rate limiting**.
+12. **Audit log**: العمليات تُسجَّل في `process_runs` لكن لا يوجد UI لعرضها كسجل زمني.
+13. **Bulk operations**: كل عملية Knowledge/Provider تُنفَّذ على عنصر واحد.
+14. **Export/Import**: لا PDF/Excel export.
+15. **Onboarding tutorial**: لا يوجد walkthrough في المنتج.
+16. **Dark mode illustrations**: SVG assets تفترض light mode فقط.
+
+---
+
+## 22. V2 Roadmap (Strategic Direction)
+
+### 22.1 Foundational Upgrades (يجب أن تُنفَّذ أولًا)
+1. **Real AI Provider Integration**: ربط Emergent LLM Key + OpenAI/Anthropic كمزودات فعلية. مطلوب لتفعيل قدرات الـ AI Gateway.
+2. **Authentication**: JWT-based + emergent Google OAuth للـ SaaS multi-user.
+3. **Multi-tenancy Data Model**: كل document في Mongo يحمل `tenant_id`. Knowledge بالمثل.
+4. **Live State Streaming**: WebSocket/SSE للـ Timeline (استبدال 320ms synthetic transition).
+5. **Cache Layer**: Redis أمام Knowledge repository + Provider selection.
+
+### 22.2 Product Features (تعتمد على 22.1)
+6. **Chat Mode**: محادثة مستمرّة مع الـ platform مع تحفّظ سياق multi-turn.
+7. **Playbook Templates**: قوالب workflows جاهزة لقطاعات (مطاعم/عيادات/شركات).
+8. **Export & Sharing**: تصدير خطة النمو كـ PDF قابل للمشاركة.
+9. **Analytics Dashboard**: زيارات + conversions + معدل نجاح العمليات.
+10. **Public API v1**: توثيق OpenAPI + API keys + rate limiting.
+11. **Onboarding**: 3-steps guided tour أول تشغيل.
+12. **Undo Support**: soft-delete مع sliding window 30 يوم للـ recovery.
+13. **Bulk Knowledge Operations**: تحميل ZIP + مزامنة من GitHub repo.
+
+### 22.3 Technical Debt Resolution (بالتوازي)
+14. تفعيل بنود Technical Debt المذكورة في §20.
+15. إضافة service-level unit tests + coverage report.
+16. Refactor capability_mapper إلى SSOT حقيقي (كل service يصرّح بقدراته).
+17. تصميم Style Guide توثيقي داخل المنتج (`/control-center/style-guide`).
+
+### 22.4 Guardrails لأي Epic في V2
+- الحفاظ على testids الحالية.
+- الحفاظ على Design System tokens (تعديلات فقط via CSS variables، لا re-write).
+- كل Feature جديد يحترم Capability-Driven Architecture (لا logic في الـ orchestrator).
+- كل persistence جديد يمرّ عبر Repository Protocol.
+
+---
+
+## 23. معلومات مهمة أضيفت في هذه الوثيقة ولم تكن موثقة سابقًا
+
+1. **جدول Registered Capabilities (15)** — لم يكن موثّقًا كقائمة مرجعية موحدة قبل الآن.
+2. **جدول Registered Service Plugins (7)** مع plugin_key الرسمي — كان مبعثرًا في PRD.md.
+3. **API Consumption Gap explicit**: 10/42 endpoint فقط تستهلكها الواجهة — رقم صريح جديد.
+4. **قائمة LocalStorage keys الكاملة** (§18.3) — لم تُجمع في مكان واحد سابقًا.
+5. **Iconography semantic mapping** (§15.8) — القواعد الدلالية للأيقونات لم تكن مذكورة.
+6. **جدول Business Processes (8)** مع required_capabilities الكاملة لكل واحدة (§5).
+7. **7 Smart Suggestions rules** موثقة كجدول واضح (§8.2).
+8. **Response Contract الكامل للـ UnifiedWorkspaceResponse** (§7.3) — كان مبعثرًا في الـ code.
+9. **Persistence Layer overview موحّد** (§18) — Mongo + Files + LocalStorage في مكان واحد.
+10. **Out of Scope Explicitly** (§21) — 16 ميزة معترف بها كخارج نطاق V1 عمدًا (كان ضمنيًا فقط).
+11. **V2 Roadmap Strategic Direction** (§22) — التسلسل المقترح (Foundational → Product → Debt).
+12. **Backend Modules table** (§3) — كل module موصوف بالملفات ومسؤولياتها لأول مرة كمرجع واحد.
+13. **Provider Nesting Diagram** (§11.3) — ترتيب الـ providers من StrictMode إلى Pages.
+14. **دورة حياة العملية Explicitly** (§5) — `idle → running → completed/failed` مع كيفية تخزين `latest_run`.
+15. **مقارنة قبل/بعد ProcessStateRepository fallback** موثقة في `_build_process_state_repository`.
+16. **Architectural Principles as First-class** (§16) — 8 مبادئ صريحة (SSOT / Capability-Driven / Plugin-Based / Separation of Concerns / Contract-First / Defensive Boundaries / Mobile-First & RTL-Native / Zero Hidden Coupling).
+
+---
+
+**نهاية الوثيقة**
+
+هذا المستند يعكس الحالة النهائية لـ V1 كما تم اختباره في iteration 9 والوصول إلى تقييم جاهزية 9.7/10.
+أي تعديل مستقبلي على المنصة يجب أن يُقارن بهذا المستند كـ baseline، وأي contract جديد يجب أن يوسّع (extend) هذه العقود بدل استبدالها.
