@@ -1,5 +1,8 @@
 from pathlib import Path
+import logging
+import os
 
+from dotenv import load_dotenv
 from fastapi import FastAPI, HTTPException
 
 from ai.ai_gateway import AIGateway
@@ -16,6 +19,10 @@ from ai.provider_models import (
     ProviderValidationResult,
 )
 from business_process.process_models import ProcessStateView
+from business_process.process_state_repository import (
+    InMemoryProcessStateRepository,
+    ProcessStateRepository,
+)
 from core_intelligence.engine import CoreIntelligenceEngine
 from core_intelligence.models import IntelligenceRequest, IntelligenceResponse
 from knowledge_management.models import (
@@ -48,10 +55,43 @@ from workflows.recommendation_workflow import RecommendationWorkflow
 
 
 app = FastAPI(title="Taha Marketing Brain Core Intelligence API")
+
+# Load environment (MONGO_URL, DB_NAME) BEFORE any component that needs them.
+load_dotenv(Path(__file__).resolve().parent / ".env")
+
+_logger = logging.getLogger("taha.marketing.brain")
+
+
+def _build_process_state_repository() -> ProcessStateRepository:
+    """
+    Return a persistent Mongo-backed repository when MONGO_URL + DB_NAME are
+    configured AND the server is reachable. Fall back to the in-memory
+    implementation otherwise so that dev boots even without Mongo.
+    """
+    mongo_url = os.environ.get("MONGO_URL")
+    db_name = os.environ.get("DB_NAME")
+    if not mongo_url or not db_name:
+        _logger.warning("MONGO_URL/DB_NAME not set — process state will be in-memory only.")
+        return InMemoryProcessStateRepository()
+
+    try:
+        from business_process.mongo_process_state_repository import MongoProcessStateRepository
+
+        repository = MongoProcessStateRepository(mongo_url=mongo_url, db_name=db_name)
+        # Ping to fail fast if the server is unreachable.
+        repository._client.admin.command("ping")  # noqa: SLF001 — intentional health probe
+        _logger.info("Process state persistence enabled (Mongo db=%s).", db_name)
+        return repository
+    except Exception as error:  # pragma: no cover — defensive boot path
+        _logger.warning("Mongo unreachable (%s) — falling back to in-memory repository.", error)
+        return InMemoryProcessStateRepository()
+
+
 engine = CoreIntelligenceEngine(Path(__file__).resolve().parent.parent)
 provider_manager = ProviderManager()
 ai_gateway = AIGateway(provider_manager=provider_manager)
-marketing_orchestrator = MarketingOrchestrator(engine)
+process_state_repository = _build_process_state_repository()
+marketing_orchestrator = MarketingOrchestrator(engine, process_state_repository=process_state_repository)
 knowledge_management_service = KnowledgeManagementService(Path(__file__).resolve().parent.parent, engine)
 unified_request_pipeline = UnifiedRequestPipeline(marketing_orchestrator)
 customer_acquisition_workflow = CustomerAcquisitionWorkflow(marketing_orchestrator)

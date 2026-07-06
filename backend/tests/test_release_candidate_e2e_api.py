@@ -7,13 +7,12 @@ import pytest
 import requests
 
 
-BASE_URL = os.environ.get("REACT_APP_BACKEND_URL")
+# Fall back to the local FastAPI server so `pytest` runs by default in dev.
+BASE_URL = os.environ.get("REACT_APP_BACKEND_URL") or "http://localhost:8001"
 
 
 @pytest.fixture(scope="session")
 def api_base_url() -> str:
-    if not BASE_URL:
-        pytest.skip("REACT_APP_BACKEND_URL is not set")
     return BASE_URL.rstrip("/")
 
 

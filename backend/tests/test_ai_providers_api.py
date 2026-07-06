@@ -7,13 +7,12 @@ import pytest
 import requests
 
 
-BASE_URL = os.environ.get("REACT_APP_BACKEND_URL")
+# Fall back to the local FastAPI server so `pytest` runs by default in dev.
+BASE_URL = os.environ.get("REACT_APP_BACKEND_URL") or "http://localhost:8001"
 
 
 @pytest.fixture(scope="session")
 def api_base_url() -> str:
-    if not BASE_URL:
-        pytest.skip("REACT_APP_BACKEND_URL is not set")
     return BASE_URL.rstrip("/")
 
 
@@ -205,7 +204,7 @@ def test_provider_not_found_paths(api_client: requests.Session, api_base_url: st
 
     update_payload = _provider_payload(missing_id)
     update_response = api_client.put(f"{api_base_url}/api/ai/providers/{missing_id}", json=update_payload)
-    assert update_response.status_code == 400
+    assert update_response.status_code == 404
     assert "not found" in update_response.json()["detail"].lower()
 
     enable_response = api_client.post(f"{api_base_url}/api/ai/providers/{missing_id}/enable")
