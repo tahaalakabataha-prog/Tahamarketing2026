@@ -68,3 +68,28 @@
 ## Next Tasks
 - تطبيق `PageHeader` على كل الصفحات (تحسين إضافي).
 - توثيق تشغيل/اختبار رسمي للإصدار الأول.
+
+## 2026-07-06 — Product UX Audit & Product Polish (V1.1) ✅
+- **Feedback system**: `ToastProvider` جديد (`/lib/toast.tsx`) يُعرض إشعار عند كل عملية ناجحة أو خطأ (Customer / Market / Growth / Workspace / Knowledge / Providers). auto-dismiss بعد 4.5 ث + زر إغلاق يدوي، `role="alert"` للأخطاء و `role="status"` للنجاح.
+- **Button مطوّر**: `icon` + `loading` (Loader2 spinner) + `size` + `fullWidth` + `aria-busy`. تم توحيد استخدام الأيقونات بحسب الدلالة (Sparkles للتحليل، Rocket للنمو، Save للحفظ، PlayCircle للتشغيل، RefreshCw للتحديث).
+- **إزالة الأبطال المتداخلة**: كل الصفحات الأبناء داخل الـ Hubs (Customer, Market, Growth, Knowledge, Processes, Providers, Settings) تستخدم الآن كلاس `section-lead` المضغوط — نهاية للـ double hero.
+- **CTA أساسي في الهيرو**: Customer/Market/Growth تعرض الآن زر الإجراء الأساسي داخل الهيرو مع أيقونة (نمط Recommendations).
+- **Auto-scroll للنتائج**: بعد أي تحليل ناجح يُنقل التركيز إلى بطاقة النتيجة (`scrollIntoView({behavior:'smooth'})`).
+- **Empty States موحّدة**: استُبدلت `<p className="empty-copy">` القديمة بمكوّن `EmptyState` (أيقونة + عنوان + وصف) في Customer/Market/Recommendations/Knowledge.
+- **Dashboard تنظيف**: حُذف `dashboard-quick-actions-panel` المكرّر — بقيت وظيفته كاملة عبر بطاقة `dashboard-actions-card` (وسبق أن ظهرت في الشريط الجانبي). Placeholder مخفي بقي لتوافق testids.
+- **Notification Badge Muted**: عندما تكون العدد = 0 تصبح النبرة `muted` بدل الأخضر — منع تنبيهات كاذبة.
+- **Skip Link a11y**: رابط "تخطي إلى المحتوى" يظهر عند Tab للوصول السريع لـ `#workspace-main`.
+- **Mobile Polish**: أزرار الإجراءات الأساسية Full-Width تحت 768px، حجم `knowledge-body-textarea` صار مناسبًا (220px موبايل → 320px ديسكتوب).
+- **Copy Tightening**: تم اختصار كل وصف صفحة إلى جملة واحدة action-oriented (Dashboard, Workspace, Intelligence Hub, Operations Hub, Control Center, وكل الصفحات الأبناء).
+- **Micro-interactions**: Press-feedback subtle على الأزرار، Toast entrance animation، Result-flash animation, transitions أنعم.
+- **الاختبار**: testing_agent — **24/24 checks passed** (iteration 8)، 0 console errors، 0 regressions.
+
+## Backlog Updates
+### P1 → done
+- تطبيق `.section-lead` على كل صفحات hubs ✓
+- Toast feedback system ✓
+- Loading spinner في الأزرار ✓
+
+### P2 (متبقّي)
+- Optional: صفحة `Style Guide` توثيقية.
+- Optional: Playwright tests دائمة.
