@@ -1,14 +1,18 @@
+/**
+ * Central Arabic UI vocabulary.
+ *
+ * NOTE: This module intentionally contains ONLY strings that are actually
+ * consumed by pages/components. Unused labels/messages were pruned during
+ * the V1 architecture audit (Epic: Platform Architecture Audit &
+ * Consolidation). If you introduce a new user-facing string that appears
+ * in more than one place, add it here rather than hard-coding it.
+ */
 export const uiTerminology = {
   pages: {
     workspace: 'مساحة العمل',
     dashboard: 'لوحة المتابعة',
     intelligence: 'الذكاء التجاري',
-    customerIntelligence: 'ذكاء العملاء',
-    marketIntelligence: 'ذكاء السوق',
-    growthAndRecommendations: 'النمو والتوصيات',
     operationsAndKnowledge: 'العمليات والمعرفة',
-    knowledgeManagement: 'إدارة المعرفة',
-    businessProcesses: 'إجراءات العمل',
     controlCenter: 'مركز التحكم',
     overview: 'نظرة عامة',
     aiProviders: 'مزودو الذكاء',
@@ -16,54 +20,10 @@ export const uiTerminology = {
   common: {
     loading: 'جارٍ التحميل...',
     running: 'جارٍ التشغيل...',
-    analyzing: 'جارٍ التحليل...',
-    generating: 'جارٍ الإنشاء...',
-    noData: 'لا توجد بيانات بعد',
     unknown: 'غير معروف',
-    notSpecified: 'غير محدد',
-    status: 'الحالة',
-    confidence: 'الثقة',
-    summary: 'الملخص',
-    decision: 'القرار',
-    nextStep: 'الخطوة التالية',
-    actions: 'الإجراءات',
-    search: 'بحث',
-    refresh: 'تحديث',
-    create: 'إنشاء',
-    update: 'تحديث',
-    delete: 'حذف',
-    archive: 'أرشفة',
-    activate: 'تفعيل',
-  },
-  labels: {
-    systemHealth: 'صحة النظام',
-    provider: 'المزود',
-    providers: 'المزودات',
-    capabilities: 'القدرات',
-    priority: 'الأولوية',
-    defaultProvider: 'المزود الافتراضي',
-    knowledge: 'المعرفة',
-    knowledgeFiles: 'ملفات المعرفة',
-    knowledgeItems: 'عناصر المعرفة',
-    engines: 'المحركات',
-    processes: 'العمليات',
-    customer: 'العميل',
-    market: 'السوق',
-    growth: 'النمو',
-    recommendations: 'التوصيات',
-    content: 'المحتوى',
-    campaign: 'الحملة',
-    sales: 'المبيعات',
   },
   messages: {
     loadProvidersFailed: 'تعذر تحميل المزودات.',
-    loadKnowledgeFailed: 'تعذر تحميل المعرفة.',
-    saveKnowledgeFailed: 'تعذر حفظ عنصر المعرفة.',
-    archiveKnowledgeFailed: 'تعذر تغيير حالة الأرشفة.',
-    deleteKnowledgeFailed: 'تعذر حذف عنصر المعرفة.',
     runTaskFailed: 'تعذر تشغيل المهمة.',
-    analyzeCustomerFailed: 'تعذر تنفيذ تحليل العميل.',
-    analyzeMarketFailed: 'تعذر تنفيذ تحليل السوق.',
-    generateGrowthFailed: 'تعذر إنشاء خطة النمو.',
   },
 } as const

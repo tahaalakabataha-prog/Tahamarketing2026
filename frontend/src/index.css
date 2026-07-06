@@ -1035,7 +1035,6 @@ button, input, textarea, select { font: inherit; color: inherit; }
   max-width: 52ch;
   font-size: var(--fs-sm);
 }
-.empty-copy { color: var(--text-muted); margin: 0; font-size: var(--fs-sm); }
 
 /* Error / Success banners */
 .error-text {
@@ -1044,15 +1043,6 @@ button, input, textarea, select { font: inherit; color: inherit; }
   background: var(--error-50);
   border: 1px solid color-mix(in oklab, var(--error-500) 25%, transparent);
   color: var(--error-500);
-  border-radius: var(--r-md);
-  font-size: var(--fs-sm); font-weight: 500;
-}
-.success-text {
-  margin: var(--space-3) 0 0;
-  padding: var(--space-3) var(--space-4);
-  background: var(--success-50);
-  border: 1px solid color-mix(in oklab, var(--success-500) 25%, transparent);
-  color: var(--success-500);
   border-radius: var(--r-md);
   font-size: var(--fs-sm); font-weight: 500;
 }
@@ -1257,13 +1247,6 @@ button, input, textarea, select { font: inherit; color: inherit; }
   border-color: var(--border);
 }
 
-/* --- Hero primary action row (used on task-run pages) ------------------ */
-.hero-actions {
-  display: flex; flex-wrap: wrap; gap: var(--space-2);
-  align-items: center;
-  margin-block-start: var(--space-4);
-}
-
 /* --- Empty state polish: center content on mobile ---------------------- */
 .empty-state {
   align-items: flex-start;
@@ -1279,7 +1262,6 @@ button, input, textarea, select { font: inherit; color: inherit; }
 @media (max-width: 767px) {
   .button-row { flex-direction: column; align-items: stretch; }
   .button-row > .ui-button { width: 100%; }
-  .hero-actions > .ui-button { width: 100%; }
   .section-lead .page-title { font-size: var(--fs-lg); }
   .page-title { font-size: var(--fs-2xl); }
   .page-description { font-size: var(--fs-sm); }
@@ -1313,37 +1295,7 @@ button, input, textarea, select { font: inherit; color: inherit; }
 .skip-link:focus-visible { inset-block-start: var(--space-3); }
 
 /* --- Result highlight (auto-scroll target) ----------------------------- */
-.result-flash {
-  animation: resultFlash 1.6s var(--ease-out);
-}
-@keyframes resultFlash {
-  0%   { box-shadow: 0 0 0 0 var(--primary-soft-hover); }
-  40%  { box-shadow: 0 0 0 6px var(--primary-soft-hover); }
-  100% { box-shadow: 0 0 0 0 transparent; }
-}
-
-/* --- Inline "step chip" for form headers ------------------------------- */
-.step-chip {
-  display: inline-flex; align-items: center; gap: var(--space-1);
-  padding: 2px var(--space-2);
-  background: var(--primary-soft);
-  color: var(--primary);
-  border-radius: var(--r-full);
-  font-size: var(--fs-xs);
-  font-weight: 700;
-  letter-spacing: -0.005em;
-}
-
-/* --- Meta row (label + value) for compact key-value pairs -------------- */
-.meta-row {
-  display: flex; justify-content: space-between; gap: var(--space-3);
-  padding: var(--space-2) 0;
-  font-size: var(--fs-sm);
-  color: var(--text-secondary);
-  border-block-end: 1px dashed var(--border);
-}
-.meta-row:last-child { border-block-end: 0; }
-.meta-row strong { color: var(--text-primary); font-weight: 600; }
+/* (reserved for future micro-interaction — see PRD tech debt list) */
 
 /* =========================================================================
    Workspace Intelligence · Iteration 3

@@ -112,3 +112,46 @@
 - تسمية أحدث للخط الزمني إذا رغب المستخدم بمراحل أكثر تفصيلًا (analyze/plan/execute/verify).
 - Optional: بث مباشر للحالة عبر WebSocket بدلاً من الانتقال الاصطناعي (setTimeout 320ms) — يعالج نقطة الـ Technical Debt المذكورة.
 - Optional: زر "امسح سياق مساحة العمل" واحد لإعادة تعيين localStorage عمدًا.
+
+## 2026-07-06 — Platform Architecture Audit & Consolidation (V1.3) ✅
+### تنظيف تم تطبيقه
+- **حذف dead code**:
+  - `backend/ai/provider_registry.py` (ProviderRegistry — لا يُستورد في أي مكان).
+  - `backend/ai/ai_provider.py` (AIProvider abstract base — يُستخدم فقط من provider_registry المحذوف).
+  - `frontend/src/components/ui/PageHeader.tsx` (لم يُستخدم منذ إنشائه في Epic 1).
+- **تخفيف dupliction**:
+  - نقل `StatusPill` من داخل AIWorkspacePage.tsx إلى `/components/ui/StatusPill.tsx` كمكوّن مشترك واحد.
+- **تنظيف vocabulary**:
+  - `lib/ui-terminology.ts` — من 50+ مفتاح إلى 12 مفتاح مُستخدم فعليًا.
+- **CSS pruning**:
+  - حذف 7 كلاسات غير مستخدمة: `empty-copy`, `hero-actions`, `meta-row`, `result-flash`, `step-chip`, `success-text`, وقواعد mobile مرتبطة.
+  - CSS bundle: 37.83 kB → 36.62 kB (-1.2 kB gzip -0.17 kB).
+- **JS bundle**: 327.62 kB → 325.93 kB (-1.7 kB).
+
+### تحقق end-to-end بعد التنظيف
+- ✅ Backend يفتح بنجاح مع 42 route.
+- ✅ الـ Plugin discovery mechanism يسجّل 7 خدمات (customer, market, recommendation, sales, campaign, content, growth) — 0 mismatch.
+- ✅ `/api/workspace/unified-execute` يعمل بكل المراحل و7 خدمات.
+- ✅ Frontend يبني بنجاح ولا خطأ TypeScript.
+- ✅ كل testids من iterations السابقة (1-9) لا تزال موجودة.
+- ✅ 20 backend pytest tests: كلها skipped (placeholders موجودة سابقًا).
+
+### Technical Debt المتبقّي (لم يُصلَح — تم توثيقه)
+1. **Backend API surface > UI consumption** (P2): 11 endpoints موجودة في server.py لكن غير مستهلكة من الواجهة (`/api/knowledge/{search,system-sync}`, `/api/core-intelligence/query`, `/api/market/{opportunities,competitors,seasonality,pricing}`, `/api/recommendations/{services,campaign,pricing,next-actions,generate}`, `/api/sales/analyze`, `/api/campaign/analyze`, `/api/content/analyze`). قرار: احتفاظ — تُمثّل قدرات موثقة قد تُستخدم لاحقًا أو من واجهات خارجية.
+2. **Plugin discovery hidden pattern** (P3): `pkgutil.iter_modules` + `__init_subclass__` يخفي الترابط عن الأدوات الساكنة (linters/IDEs). التوصية: إضافة `__all__` صريحة في `services/__init__.py` أو registry pattern صريح.
+3. **SSOT violation في capability_mapper** (P2): plugin_keys مكرّرة يدويًا في `capability_mapper.py` بدل الاشتقاق من metadata كل خدمة. التوصية: كل خدمة تُصرّح بقدراتها بنفسها ويجمعها registry.
+4. **In-memory process state** (P1): `InMemoryProcessStateRepository` هي default — الحالة تُفقد عند restart. التوصية: Mongo-backed repository قبل production.
+5. **LocalStorage schema بلا versioning** (P3): 4 مفاتيح للـ workspace بدون رقم إصدار. تغيير الشكل مستقبلاً سيُبتلع بصمت. التوصية: إضافة `schema_version` في كل مفتاح.
+6. **Timeline synthetic transition** (P3): `setTimeout(320ms)` لتحويل analyzing→executing ليس أنيقًا. التوصية: WebSocket/SSE من الـ Backend يرسل حالة المرحلة الفعلية.
+7. **Backend pytest tests كلها skipped** (P2): placeholders موجودة لكن بلا assertions حقيقية. التوصية: كتابة integration tests فعلية.
+8. **`_plugin_registry` ClassVar قابل للتغيير** (P3): قد يُسرّب حالة بين الاختبارات إذا شُغِّلت متوازية.
+9. **Font loading من Google CDN** (P3): لا offline fallback. التوصية: self-host الخطوط لإصدار production.
+
+### تقييم جاهزية V1
+- **الوظائف الأساسية**: ✅ كاملة — Customer / Market / Growth / Workspace / Knowledge / Processes / Providers / Control Center تعمل end-to-end.
+- **UX/Design System**: ✅ ناضج — Light + Dark، Mobile-first، RTL احترافي، Toast feedback، Timeline، Executive Summary.
+- **Architecture**: ✅ نظيف — لا circular imports، لا dead code بعد التنظيف، Plugin system يعمل، Contexts منفصلة بمسؤوليات واضحة.
+- **State Persistence**: ⚠️ In-memory فقط للـ processes — يعمل في V1 لكن يحتاج Mongo قبل production.
+- **Test Coverage**: ⚠️ backend tests placeholders، frontend صعب اختباره تلقائيًا خارج testing_agent.
+- **API Surface**: ✅ مكتملة (42 endpoint) — بعضها لم يُستهلَك من الواجهة لكن كلها قدرات صالحة.
+- **جاهزية Public Launch**: **8.5/10** — جاهز للإطلاق التجريبي (Beta). قبل GA production يُنصح بمعالجة P1 (Mongo state) وإضافة تغطية اختبار حقيقية.

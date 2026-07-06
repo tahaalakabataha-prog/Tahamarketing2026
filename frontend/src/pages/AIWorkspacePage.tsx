@@ -9,6 +9,7 @@ import { FieldGroup, TextArea, TextInput } from '../components/ui/FormField'
 import { QuickActionPanel } from '../components/ui/QuickActionPanel'
 import { SectionHeader } from '../components/ui/SectionHeader'
 import { SkeletonBlock } from '../components/ui/SkeletonBlock'
+import { StatusPill } from '../components/ui/StatusPill'
 import { usePlatformSummary } from '../context/platform-context'
 import { useToast } from '../lib/toast'
 import { useWorkspace } from '../lib/workspace-context'
@@ -250,15 +251,6 @@ export default function AIWorkspacePage() {
           </Card>
         </div>
       ) : null}
-    </div>
-  )
-}
-
-function StatusPill({ label, value, testId }: { label: string; value: string; testId: string }) {
-  return (
-    <div className="status-pill" data-testid={testId}>
-      <span>{label}</span>
-      <strong>{value}</strong>
     </div>
   )
 }
