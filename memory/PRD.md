@@ -93,3 +93,22 @@
 ### P2 (متبقّي)
 - Optional: صفحة `Style Guide` توثيقية.
 - Optional: Playwright tests دائمة.
+
+## 2026-07-06 — Workspace Intelligence (V1.2) ✅
+- **WorkspaceProvider جديد** (`/lib/workspace-context.tsx`): ذاكرة جلسة موحّدة تحفظ Form draft + Last Result + Execution status + Last run timestamp، محفوظة في localStorage (`tmb-workspace-form`, `tmb-workspace-last-result`, `tmb-workspace-last-status`, `tmb-workspace-last-run-at`). لا يضيع سياق العمل عند التنقل بين الصفحات أو تحديث المتصفح.
+- **مكونات ذكية جديدة** (`/components/workspace/WorkspaceIntelligence.tsx`):
+  - `ExecutionStatusTimeline`: خط زمني للحالة (تحليل → تنفيذ → اكتمل / يحتاج مراجعة / فشل) بأيقونات وحركات.
+  - `ExecutiveSummary`: بطاقة الملخص التنفيذي — النية + القرار + نقطة الثقة (high/mid/low) + الخطوة التالية + Badge حالة.
+  - `PlatformSnapshot`: 5 عناصر لقطة النظام (صحة/مزودات/معرفة/عمليات/آخر عملية) بنبرات contextual.
+  - `ResumeCard`: قسم "تابع من حيث توقفت" — يظهر فقط عند وجود آخر نتيجة أو عملية قابلة للاستكمال.
+  - `SmartSuggestions`: اقتراحات مشتقة من بيانات النظام فقط (Knowledge duplicates/orphans + failed processes + last-result confidence + next steps + providers count). **لا مزوّد خارجي مستخدم**.
+- **AIWorkspacePage** مُعاد بناؤها لتستخدم WorkspaceContext: النموذج + النتيجة + الحالة تبقى ثابتة أثناء التنقل، لا reset بعد أي تشغيل.
+- **Response Aggregation محسّن**: Executive Summary يجمع أهم مخرجات المسار الموحّد (primary_intent + decision + avg confidence + next action) في نظرة واحدة.
+- **حالة تنفيذ ذكية**: بعد كل تشغيل، status يُحدَّد تلقائيًا: completed (لا أخطاء + ثقة ≥ 60%)، needs_review (ثقة < 60%)، أو failed (أخطاء موجودة).
+- **اختبار**: 33/34 checks passed initially، بعد إصلاح خطأ عرض "completed" في الخط الزمني الحالة صارت 34/34. 0 backend changes، 0 removed capabilities، 0 broken APIs.
+
+## Backlog Updates
+### P2 (متبقّي)
+- تسمية أحدث للخط الزمني إذا رغب المستخدم بمراحل أكثر تفصيلًا (analyze/plan/execute/verify).
+- Optional: بث مباشر للحالة عبر WebSocket بدلاً من الانتقال الاصطناعي (setTimeout 320ms) — يعالج نقطة الـ Technical Debt المذكورة.
+- Optional: زر "امسح سياق مساحة العمل" واحد لإعادة تعيين localStorage عمدًا.

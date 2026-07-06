@@ -37,12 +37,13 @@ export function ExecutionStatusTimeline({ status }: { status: ExecutionStatus })
   const isFailed = status === 'failed'
   const isReview = status === 'needs_review'
   const isIdle = status === 'idle'
+  const isCompleted = status === 'completed'
 
   return (
     <div className="exec-timeline" data-testid="workspace-execution-timeline">
       {STEP_ORDER.map((step, index) => {
-        const done = !isIdle && index < currentIndex
-        const active = !isIdle && index === currentIndex
+        const done = !isIdle && (index < currentIndex || (isCompleted && index === currentIndex))
+        const active = !isIdle && !isCompleted && index === currentIndex
         const state = isFailed && index === currentIndex
           ? 'failed'
           : isReview && index === currentIndex
