@@ -1,10 +1,13 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
+import { Sparkles, UserSearch } from 'lucide-react'
 import { api } from '../lib/api'
 import { Button } from '../components/ui/Button'
 import { Card } from '../components/ui/Card'
 import { DataTable } from '../components/ui/DataTable'
+import { EmptyState } from '../components/ui/EmptyState'
 import { FieldGroup, TextArea, TextInput } from '../components/ui/FormField'
 import { usePlatformSummary } from '../context/platform-context'
+import { useToast } from '../lib/toast'
 
 type CustomerResponse = {
   customer_segment: string
@@ -18,6 +21,8 @@ type CustomerResponse = {
 
 export default function CustomerIntelligencePage() {
   const { refresh } = usePlatformSummary()
+  const toast = useToast()
+  const resultRef = useRef<HTMLDivElement | null>(null)
   const [form, setForm] = useState({
     customer_description: 'شركة ناشئة تحتاج هوية بصرية ومطبوعات ولوحات لتحسين ظهورها',
     sector: 'الشركات',
@@ -39,9 +44,15 @@ export default function CustomerIntelligencePage() {
         needs: form.needs.split(',').map((item) => item.trim()).filter(Boolean),
       })
       setResult(response)
+      toast.success('اكتمل تحليل العميل')
       await refresh()
+      window.requestAnimationFrame(() =>
+        resultRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }),
+      )
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'تعذر تنفيذ تحليل العميل.')
+      const message = err instanceof Error ? err.message : 'تعذر تنفيذ تحليل العميل.'
+      setError(message)
+      toast.error(message)
     } finally {
       setLoading(false)
     }
@@ -49,32 +60,57 @@ export default function CustomerIntelligencePage() {
 
   return (
     <div className="page-stack" data-testid="customer-intelligence-page">
-      <section className="page-hero"><div><p className="eyebrow">ذكاء العملاء</p><h2 className="page-title">افهم العميل أولًا قبل اتخاذ أي قرار</h2><p className="page-description">هذا القسم يجمع تحليل العميل والخدمات المناسبة والخطوات التالية ضمن رحلة واضحة لفريق التسويق.</p></div></section>
+      <section className="page-hero section-lead" data-testid="customer-hero">
+        <div>
+          <p className="eyebrow">ذكاء العملاء</p>
+          <h2 className="page-title">حلّل العميل واتخذ قرارك في خطوة واحدة</h2>
+          <p className="page-description">املأ بيانات العميل ثم شغّل التحليل — ستظهر الشريحة والمخاطر والخدمات المقترحة على اليسار مباشرة.</p>
+        </div>
+        <div className="section-lead__actions">
+          <Button
+            icon={Sparkles}
+            loading={loading}
+            onClick={runAnalysis}
+            data-testid="customer-run-analysis-button-hero"
+          >
+            {loading ? 'جارٍ التحليل...' : 'حلّل العميل الآن'}
+          </Button>
+        </div>
+      </section>
       <div className="content-grid content-grid--two">
-        <Card title="بيانات العميل" subtitle="مدخلات التحليل المرتبطة مباشرة بمحرك الذكاء" testId="customer-form-card">
+        <Card title="بيانات العميل" subtitle="الحقول المطلوبة لتشغيل التحليل" testId="customer-form-card">
           <div className="form-grid">
             <FieldGroup label="وصف العميل" testId="customer-description-field"><TextArea rows={4} value={form.customer_description} onChange={(event) => setForm({ ...form, customer_description: event.target.value })} testId="customer-description-input" /></FieldGroup>
             <FieldGroup label="القطاع" testId="customer-sector-field"><TextInput value={form.sector} onChange={(event) => setForm({ ...form, sector: event.target.value })} testId="customer-sector-input" /></FieldGroup>
             <FieldGroup label="حجم النشاط" testId="customer-size-field"><TextInput value={form.business_size} onChange={(event) => setForm({ ...form, business_size: event.target.value })} testId="customer-size-input" /></FieldGroup>
             <FieldGroup label="الاحتياجات" testId="customer-needs-field"><TextArea rows={4} value={form.needs} onChange={(event) => setForm({ ...form, needs: event.target.value })} testId="customer-needs-input" /></FieldGroup>
           </div>
-          <div className="button-row"><Button onClick={runAnalysis} disabled={loading} data-testid="customer-run-analysis-button">{loading ? 'جارٍ التحليل...' : 'حلّل العميل'}</Button></div>
+          <div className="button-row"><Button icon={Sparkles} loading={loading} onClick={runAnalysis} data-testid="customer-run-analysis-button">{loading ? 'جارٍ التحليل...' : 'حلّل العميل'}</Button></div>
           {error ? <p className="error-text" data-testid="customer-error-text">{error}</p> : null}
         </Card>
-        <Card title="ملخص العميل" subtitle="مخرجات فعلية تدعم اتخاذ القرار" testId="customer-output-card">
-          {result ? (
-            <div className="metric-list">
-              <div data-testid="customer-output-segment"><span>الشريحة</span><strong>{result.customer_segment}</strong></div>
-              <div data-testid="customer-output-risk"><span>المخاطر</span><strong>{result.risk_level}</strong></div>
-              <div data-testid="customer-output-confidence"><span>الثقة</span><strong>{result.confidence_score}</strong></div>
-              <div data-testid="customer-output-process-state"><span>حالة العملية</span><strong>{result.business_process?.state ?? 'idle'}</strong></div>
-            </div>
-          ) : <p className="empty-copy" data-testid="customer-empty-state">شغّل التحليل لعرض النتائج.</p>}
-        </Card>
+        <div ref={resultRef}>
+          <Card title="ملخص العميل" subtitle="أهم ما تحتاجه لاتخاذ القرار" testId="customer-output-card">
+            {result ? (
+              <div className="metric-list">
+                <div data-testid="customer-output-segment"><span>الشريحة</span><strong>{result.customer_segment}</strong></div>
+                <div data-testid="customer-output-risk"><span>المخاطر</span><strong>{result.risk_level}</strong></div>
+                <div data-testid="customer-output-confidence"><span>الثقة</span><strong>{result.confidence_score}</strong></div>
+                <div data-testid="customer-output-process-state"><span>حالة العملية</span><strong>{result.business_process?.state ?? 'idle'}</strong></div>
+              </div>
+            ) : (
+              <EmptyState
+                icon={UserSearch}
+                title="لم يبدأ التحليل بعد"
+                description="اضغط على «حلّل العميل» لتظهر الشريحة والمخاطر والخدمات المقترحة هنا."
+                testId="customer-empty-state"
+              />
+            )}
+          </Card>
+        </div>
       </div>
 
       {result ? (
-        <Card title="الخدمات المقترحة" subtitle="الخدمات الأساسية مع فرص البيع الإضافي" testId="customer-services-table-card">
+        <Card title="الخدمات المقترحة" subtitle="الخدمة الأساسية + فرصة بيع إضافي + الخطوة التالية" testId="customer-services-table-card">
           <DataTable
             testId="customer-services-table"
             rows={result.recommended_services.map((service, index) => ({ service, crossSell: result.cross_sell[index] ?? '—', nextAction: result.customer_action_plan[index] ?? '—' }))}

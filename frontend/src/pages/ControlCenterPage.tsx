@@ -14,7 +14,7 @@ export default function ControlCenterPage() {
         <div>
           <p className="eyebrow">{uiTerminology.pages.controlCenter}</p>
           <h2 className="page-title">منطقة الإدارة الموحدة للمنصة</h2>
-          <p className="page-description">بدل توزيع الإعدادات والإدارة على صفحات منفصلة، تم جمعها هنا في مركز تحكم واحد يدعم المتابعة اليومية والتحكم الإداري الكامل.</p>
+          <p className="page-description">إدارة موحّدة للنظام: صحة الخلفية، مزودو الذكاء، والإعدادات.</p>
         </div>
       </section>
 

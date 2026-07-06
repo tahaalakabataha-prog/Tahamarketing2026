@@ -1,4 +1,4 @@
-type BadgeTone = 'active' | 'pending' | 'error'
+type BadgeTone = 'active' | 'pending' | 'error' | 'muted'
 
 export function StatusBadge({ label, tone, testId }: { label: string; tone: BadgeTone; testId: string }) {
   return (

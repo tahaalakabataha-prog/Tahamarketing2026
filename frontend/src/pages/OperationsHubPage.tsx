@@ -14,7 +14,7 @@ export default function OperationsHubPage() {
         <div>
           <p className="eyebrow">{uiTerminology.pages.operationsAndKnowledge}</p>
           <h2 className="page-title">تحكم تشغيلي موحد في المعرفة وإجراءات العمل</h2>
-          <p className="page-description">هذا القسم مخصص لإدارة المعرفة ومتابعة العمليات من مكان واحد، دون الحاجة للتنقل بين صفحات إدارية متفرقة.</p>
+          <p className="page-description">مكان واحد لإدارة المعرفة ومتابعة العمليات التشغيلية.</p>
         </div>
       </section>
 

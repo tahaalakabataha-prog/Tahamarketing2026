@@ -19,11 +19,11 @@ export default function ProcessesPage() {
 
   return (
     <div className="page-stack" data-testid="processes-page">
-      <section className="page-hero" data-testid="processes-hero">
+      <section className="page-hero section-lead" data-testid="processes-hero">
         <div>
           <p className="eyebrow">إجراءات العمل</p>
-          <h2 className="page-title">تابع العمليات الفعلية دون الحاجة لقراءة البنية الداخلية</h2>
-          <p className="page-description">تم إبقاء جميع العمليات الحالية متاحة، لكن ضمن قسم تشغيلي واضح يوضح الحالة والمسار والخطوات المنفذة.</p>
+          <h2 className="page-title">تابع العمليات الفعلية داخل المنصة</h2>
+          <p className="page-description">الحالة الحالية · التسلسل · وقت آخر تشغيل · خطوات العملية.</p>
         </div>
       </section>
       {error ? <p className="error-text" data-testid="processes-error-text">{error}</p> : null}

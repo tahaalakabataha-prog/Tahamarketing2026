@@ -1,5 +1,5 @@
-import { Bot, Lightbulb, Rocket, SearchCheck } from 'lucide-react'
-import { useMemo, useState } from 'react'
+import { Bot, Lightbulb, PlayCircle, Rocket, SearchCheck } from 'lucide-react'
+import { useMemo, useRef, useState } from 'react'
 import { api } from '../lib/api'
 import { uiTerminology } from '../lib/ui-terminology'
 import { Button } from '../components/ui/Button'
@@ -10,6 +10,7 @@ import { QuickActionPanel } from '../components/ui/QuickActionPanel'
 import { SectionHeader } from '../components/ui/SectionHeader'
 import { SkeletonBlock } from '../components/ui/SkeletonBlock'
 import { usePlatformSummary } from '../context/platform-context'
+import { useToast } from '../lib/toast'
 
 type WorkspaceResult = {
   request_text: string
@@ -34,6 +35,8 @@ type WorkspaceResult = {
 
 export default function AIWorkspacePage() {
   const { refresh, processOverview, knowledgeOverview } = usePlatformSummary() as any
+  const toast = useToast()
+  const resultRef = useRef<HTMLDivElement | null>(null)
   const [objective, setObjective] = useState('نريد توصية تشغيلية موحدة لإطلاق عرض موجه لقطاع المطاعم')
   const [sector, setSector] = useState('المطاعم والكافيهات')
   const [customerDescription, setCustomerDescription] = useState('مطعم جديد يريد هوية واضحة وتغليف ولوحات وقوائم لزيادة المبيعات')
@@ -68,9 +71,15 @@ export default function AIWorkspacePage() {
         constraints: ['ميزانية محدودة', 'منافسة سعرية'],
       })
       setResult(response)
+      toast.success('تم تشغيل المهمة الموحّدة')
       await refresh()
+      window.requestAnimationFrame(() =>
+        resultRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }),
+      )
     } catch (err) {
-      setError(err instanceof Error ? err.message : uiTerminology.messages.runTaskFailed)
+      const message = err instanceof Error ? err.message : uiTerminology.messages.runTaskFailed
+      setError(message)
+      toast.error(message)
     } finally {
       setLoading(false)
     }
@@ -82,7 +91,7 @@ export default function AIWorkspacePage() {
         <div>
           <p className="eyebrow">{uiTerminology.pages.workspace}</p>
           <h2 className="page-title">ابدأ من هنا وشغّل أهم العمليات بأقل عدد من الخطوات</h2>
-          <p className="page-description">مساحة العمل أصبحت نقطة القيادة الرئيسية: تستقبل الطلب، تمرره عبر مسار موحّد، ثم تعرض التحليل والتوصيات وخطة النمو والعمليات المنفذة كلها داخل نفس المساحة.</p>
+          <p className="page-description">اكتب الطلب مرة واحدة — تحصل على تحليل + توصية + خطة نمو + عملية منفّذة داخل نفس المساحة.</p>
         </div>
         <div className="hero-status" data-testid="workspace-hero-status">
           <StatusPill label="آخر عملية" value={recentProcess?.name ?? 'لا توجد تشغيلات بعد'} testId="workspace-hero-last-process" />
@@ -107,11 +116,12 @@ export default function AIWorkspacePage() {
             </FieldGroup>
           </div>
           <div className="button-row">
-            <Button onClick={handleRun} disabled={loading} data-testid="workspace-run-button">{loading ? uiTerminology.common.running : 'شغّل المهمة الآن'}</Button>
+            <Button icon={PlayCircle} loading={loading} onClick={handleRun} data-testid="workspace-run-button">{loading ? uiTerminology.common.running : 'شغّل المهمة الآن'}</Button>
           </div>
           {error ? <p className="error-text" data-testid="workspace-error-text">{error}</p> : null}
         </Card>
 
+        <div ref={resultRef}>
         <Card title="الطلب الموحد" subtitle="النتيجة المجمعة من جميع القدرات المناسبة" testId="ai-workspace-result-card">
           {loading ? (
             <div className="skeleton-stack" data-testid="workspace-result-loading">
@@ -138,6 +148,7 @@ export default function AIWorkspacePage() {
             />
           )}
         </Card>
+        </div>
 
         {result?.next_steps?.length ? (
           <Card title="الخطوات التالية" subtitle="إجراءات موحدة بعد تنفيذ الطلب" testId="workspace-growth-actions-card">

@@ -14,10 +14,10 @@ export function FieldGroup({ label, testId, children }: BaseProps) {
   )
 }
 
-export function TextInput({ testId, ...props }: InputHTMLAttributes<HTMLInputElement> & { testId: string }) {
-  return <input {...props} className="ui-input" data-testid={testId} />
+export function TextInput({ testId, className = '', ...props }: InputHTMLAttributes<HTMLInputElement> & { testId: string }) {
+  return <input {...props} className={`ui-input ${className}`.trim()} data-testid={testId} />
 }
 
-export function TextArea({ testId, ...props }: TextareaHTMLAttributes<HTMLTextAreaElement> & { testId: string }) {
-  return <textarea {...props} className="ui-textarea" data-testid={testId} />
+export function TextArea({ testId, className = '', ...props }: TextareaHTMLAttributes<HTMLTextAreaElement> & { testId: string }) {
+  return <textarea {...props} className={`ui-textarea ${className}`.trim()} data-testid={testId} />
 }

@@ -15,7 +15,7 @@ export default function IntelligenceHubPage() {
         <div>
           <p className="eyebrow">{uiTerminology.pages.intelligence}</p>
           <h2 className="page-title">منطقة واحدة لتحليل العميل والسوق وتحويل النتائج إلى قرارات</h2>
-          <p className="page-description">تم تجميع القدرات التحليلية في مسار واحد يخدم فريق التسويق من فهم الحالة وحتى التوصيات ومخرجات النمو.</p>
+          <p className="page-description">قسم واحد لفهم العميل والسوق ثم تحويل النتائج إلى قرار.</p>
         </div>
       </section>
 

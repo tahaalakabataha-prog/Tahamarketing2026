@@ -1,9 +1,12 @@
 import { useEffect, useMemo, useState } from 'react'
+import { FileText, Save } from 'lucide-react'
 import { api } from '../lib/api'
 import { Card } from '../components/ui/Card'
 import { DataTable } from '../components/ui/DataTable'
 import { Button } from '../components/ui/Button'
+import { EmptyState } from '../components/ui/EmptyState'
 import { FieldGroup, TextArea, TextInput } from '../components/ui/FormField'
+import { useToast } from '../lib/toast'
 
 type KnowledgeItem = {
   item_id: string
@@ -33,6 +36,7 @@ type KnowledgeDiagnosticsResponse = {
 }
 
 export default function KnowledgePage() {
+  const toast = useToast()
   const [items, setItems] = useState<KnowledgeItem[]>([])
   const [diagnostics, setDiagnostics] = useState<KnowledgeDiagnosticsResponse | null>(null)
   const [summary, setSummary] = useState<Record<string, number>>({})
@@ -100,13 +104,17 @@ export default function KnowledgePage() {
       }
       if (selectedItem) {
         await api.put(`/knowledge/items/${selectedItem.item_id}`, payload)
+        toast.success('تم تحديث العنصر')
       } else {
         await api.post('/knowledge/items', payload)
+        toast.success('تم إنشاء العنصر')
       }
       await fetchKnowledge()
       startCreate()
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'تعذر حفظ عنصر المعرفة.')
+      const message = err instanceof Error ? err.message : 'تعذر حفظ عنصر المعرفة.'
+      setError(message)
+      toast.error(message)
     }
   }
 
@@ -114,9 +122,12 @@ export default function KnowledgePage() {
     try {
       setError('')
       await api.post(`/knowledge/items/${item.item_id}/archive`, { status: item.status === 'archived' ? 'active' : 'archived' })
+      toast.success(item.status === 'archived' ? 'تم تفعيل العنصر' : 'تم أرشفة العنصر')
       await fetchKnowledge()
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'تعذر تغيير حالة الأرشفة.')
+      const message = err instanceof Error ? err.message : 'تعذر تغيير حالة الأرشفة.'
+      setError(message)
+      toast.error(message)
     }
   }
 
@@ -124,22 +135,25 @@ export default function KnowledgePage() {
     try {
       setError('')
       await api.delete(`/knowledge/items/${item.item_id}`)
+      toast.success('تم حذف العنصر')
       await fetchKnowledge()
       if (selectedItem?.item_id === item.item_id) {
         startCreate()
       }
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'تعذر حذف عنصر المعرفة.')
+      const message = err instanceof Error ? err.message : 'تعذر حذف عنصر المعرفة.'
+      setError(message)
+      toast.error(message)
     }
   }
 
   return (
     <div className="page-stack" data-testid="knowledge-page">
-      <section className="page-hero" data-testid="knowledge-hero">
+      <section className="page-hero section-lead" data-testid="knowledge-hero">
         <div>
           <p className="eyebrow">إدارة المعرفة</p>
-          <h2 className="page-title">أدر المعرفة كجزء من التشغيل اليومي للمنصة</h2>
-          <p className="page-description">تم نقل المعرفة إلى القسم التشغيلي حتى تبقى قريبة من العمليات اليومية، مع الحفاظ على جميع إمكانات الإدارة والتشخيص من داخل الواجهة.</p>
+          <h2 className="page-title">أدر المعرفة كجزء من التشغيل اليومي</h2>
+          <p className="page-description">أنشئ عناصر جديدة، تعقّب التكرارات والتعارضات، وحافظ على جودة قاعدة المعرفة.</p>
         </div>
       </section>
       {error ? <p className="error-text" data-testid="knowledge-error-text">{error}</p> : null}
@@ -181,11 +195,11 @@ export default function KnowledgePage() {
               <TextInput value={form.tags} onChange={(event) => setForm({ ...form, tags: event.target.value })} testId="knowledge-tags-input" />
             </FieldGroup>
             <FieldGroup label="المحتوى" testId="knowledge-body-field">
-              <TextArea rows={16} value={form.body} onChange={(event) => setForm({ ...form, body: event.target.value })} testId="knowledge-body-input" />
+              <TextArea rows={10} className="knowledge-body-textarea" value={form.body} onChange={(event) => setForm({ ...form, body: event.target.value })} testId="knowledge-body-input" />
             </FieldGroup>
           </div>
           <div className="button-row">
-            <Button onClick={saveItem} disabled={loading} data-testid="knowledge-save-button">{selectedItem ? 'حدّث العنصر' : 'أنشئ العنصر'}</Button>
+            <Button icon={Save} onClick={saveItem} loading={loading} data-testid="knowledge-save-button">{selectedItem ? 'حدّث العنصر' : 'أنشئ العنصر'}</Button>
           </div>
         </Card>
 
@@ -209,12 +223,24 @@ export default function KnowledgePage() {
         </Card>
       </div>
 
-      <Card title="سجل المعرفة" subtitle="بحث وإدارة وتشخيص جميع عناصر المعرفة الحالية" testId="knowledge-table-card">
-        <div className="form-grid" style={{ marginBottom: '1rem' }}>
-          <FieldGroup label="بحث" testId="knowledge-search-field">
-            <TextInput value={search} onChange={(event) => setSearch(event.target.value)} testId="knowledge-search-input" />
-          </FieldGroup>
+      <Card title="سجل المعرفة" subtitle="بحث وإدارة وتشخيص جميع عناصر المعرفة" testId="knowledge-table-card">
+        <div className="field-group" data-testid="knowledge-search-wrapper" style={{ marginBottom: 'var(--space-4)' }}>
+          <span className="field-group__label" data-testid="knowledge-search-label">بحث</span>
+          <TextInput
+            value={search}
+            onChange={(event) => setSearch(event.target.value)}
+            placeholder="ابحث بالعنوان أو المسار أو التصنيف..."
+            testId="knowledge-search-input"
+          />
         </div>
+        {filteredItems.length === 0 && !loading ? (
+          <EmptyState
+            icon={FileText}
+            title={search ? 'لا نتائج مطابقة' : 'لا توجد عناصر بعد'}
+            description={search ? 'جرّب كلمات مختلفة أو امسح البحث لعرض كل العناصر.' : 'ابدأ بإنشاء أول عنصر معرفة من الأعلى.'}
+            testId="knowledge-table-empty"
+          />
+        ) : (
         <DataTable
           testId="knowledge-table"
           rows={filteredItems}
@@ -230,14 +256,15 @@ export default function KnowledgePage() {
               label: 'الإجراءات',
               render: (row) => (
                 <div className="pill-list" data-testid={`knowledge-row-actions-${row.item_id}`}>
-                  <Button variant="secondary" onClick={() => startEdit(row)} data-testid={`knowledge-edit-${row.item_id}`}>تعديل</Button>
-                  <Button variant="ghost" onClick={() => archiveItem(row)} data-testid={`knowledge-archive-${row.item_id}`}>{row.status === 'archived' ? 'تفعيل' : 'أرشفة'}</Button>
-                  <Button variant="ghost" onClick={() => deleteItem(row)} data-testid={`knowledge-delete-${row.item_id}`}>حذف</Button>
+                  <Button variant="secondary" size="sm" onClick={() => startEdit(row)} data-testid={`knowledge-edit-${row.item_id}`}>تعديل</Button>
+                  <Button variant="ghost" size="sm" onClick={() => archiveItem(row)} data-testid={`knowledge-archive-${row.item_id}`}>{row.status === 'archived' ? 'تفعيل' : 'أرشفة'}</Button>
+                  <Button variant="ghost" size="sm" onClick={() => deleteItem(row)} data-testid={`knowledge-delete-${row.item_id}`}>حذف</Button>
                 </div>
               ),
             },
           ]}
         />
+        )}
       </Card>
     </div>
   )

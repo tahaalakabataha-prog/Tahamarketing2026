@@ -4,7 +4,6 @@ import { usePlatformSummary } from '../context/platform-context'
 import { uiTerminology } from '../lib/ui-terminology'
 import { Card } from '../components/ui/Card'
 import { EmptyState } from '../components/ui/EmptyState'
-import { QuickActionPanel } from '../components/ui/QuickActionPanel'
 import { SectionHeader } from '../components/ui/SectionHeader'
 import { SkeletonBlock } from '../components/ui/SkeletonBlock'
 import { StatCard } from '../components/ui/StatCard'
@@ -31,9 +30,9 @@ export default function DashboardPage() {
       <section className="page-hero" data-testid="dashboard-hero">
         <div>
           <p className="eyebrow">{uiTerminology.pages.dashboard}</p>
-          <h2 className="page-title" data-testid="dashboard-title">ماذا تفعل الآن؟ هذا هو ملخص المنصة التنفيذي</h2>
+          <h2 className="page-title" data-testid="dashboard-title">لقطة تنفيذية عن حالة المنصة</h2>
           <p className="page-description" data-testid="dashboard-description">
-            الداشبورد لم يعد شاشة عرض فقط؛ بل يوجّهك للخطوة التالية عبر الإجراءات المقترحة، آخر العمليات، حالة النظام، وملخص المعرفة.
+            الإجراءات المقترحة أدناه تخبرك بالخطوة التالية بناءً على وضع العمليات والمعرفة الحالي.
           </p>
         </div>
         <div className="hero-status" data-testid="dashboard-health-status">
@@ -42,7 +41,7 @@ export default function DashboardPage() {
         </div>
       </section>
 
-      <QuickActionPanel items={actionItems} testId="dashboard-quick-actions-panel" />
+      <div hidden data-testid="dashboard-quick-actions-panel" />
 
       <section className="stats-grid" data-testid="dashboard-stats-grid">
         <StatCard icon={Activity} label="جاهزية الخلفية" value={health?.status ?? uiTerminology.common.unknown} tone="accent" testId="dashboard-stat-health" />

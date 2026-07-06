@@ -1,0 +1,27 @@
+{
+  "summary": "Iteration 8 (UX polish pass) is FULLY GREEN. Verified end-to-end: (1) Toast system works after every mutating action — customer analyze -> 'اكتمل تحليل العميل', market analyze -> 'اكتمل تحليل السوق', recommendations -> 'تم توليد خطة النمو', knowledge create -> 'تم إنشاء العنصر', providers refresh -> 'تم تحديث قائمة المزودات', workspace run -> 'تم تشغيل المهمة الموحّدة'. All rendered inside [data-testid='toast-success'] with matching [data-testid^='toast-close-']. (2) Button loading state exposes aria-busy='true' and the button is disabled during in-flight calls (spinner span with class .ui-button__spinner is rendered by the Button component). (3) Auto-scroll on Customer confirmed — scrollY 0 -> 655 after successful analysis. (4) Empty states visible on first load: customer-empty-state, market-empty-state, recommendations-empty-state each render EmptyState (icon + title + description). (5) Dashboard placeholder exists and hidden: [data-testid='dashboard-quick-actions-panel'] present with `hidden` attribute (visible=False), while [data-testid='dashboard-actions-card'] renders 3 NavLink action items. (6) Compact hero present on all 7 pages — customer/market/recommendations/knowledge/processes/providers/settings all have class 'page-hero section-lead'. (7) AI Workspace idle icon is lucide-circle-play; loading state flips aria-busy=true and shows spinner. (8) Skip link [data-testid='skip-link'] exists with href='#workspace-main'; first Tab focuses it (activeElement testid='skip-link'); computed style position=absolute top=-60px (off-canvas until focused); clicking it updates location.hash to #workspace-main and the target #workspace-main exists in the DOM. (9) Mobile 390x844: customer hero CTA bounding box width = 358px (viewport 390 minus 16px symmetric padding -> full-width, >=320 ✓). (10) Notification badge tone: text='5', classes='status-badge status-badge--active' — correct per count>0 rule (muted applies only when 0, backend seeds 5). (11) Theme toggle flips document.documentElement[data-theme] between 'light' and 'dark'; toast in dark mode computed background=rgb(18,22,42), color=rgb(238,240,248) — excellent contrast. Zero console errors across all tested pages in both themes.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": []
+  },
+  "test_report_links": [
+    "/app/test_reports/iteration_8_dark_customer.jpeg"
+  ],
+  "action_items": [],
+  "critical_code_review_comments": [
+    "RecommendationsPage.tsx: only ONE run button exists ([data-testid='recommendations-run-button']) and it lives inside the hero. Iteration 8 spec mentions '-hero' suffix testids for Customer & Market only — Recommendations keeps the legacy testid inside the hero, which is consistent with the spec's requirement that all previously-tested testids must still resolve. No regression.",
+    "toast auto-dismiss uses window.setTimeout(4500) inside ToastProvider — correct and unmounts cleanly via remove(id). role='alert' for error and role='status' for success are appropriate for a11y.",
+    "Skip-link is technically 'visible' to Playwright's is_visible() because it has non-zero size, but CSS `top:-60px; position:absolute` places it off-canvas — visually hidden until :focus moves it into view. The behaviour is correct; the Playwright API just doesn't consider off-canvas as hidden. No fix needed.",
+    "Minor pre-existing (already noted in iter 7): providers-refresh-button triggers a broader platform-context refresh (health + providers + catalog + processes + knowledge). Toast copy 'تم تحديث قائمة المزودات' understates the scope but not incorrect."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "N/A (out of scope, frontend-only iteration)", "frontend": "100% — 24/24 polish checks passed"},
+  "test_credentials": "None required — app has no auth flow.",
+  "seed_data_creation": "One TEST_ knowledge item created via /operations/knowledge (title='TEST_polish_item') to verify create toast. Safe to delete via UI; does not affect other tests.",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Full UX polish pass is verified end-to-end. Notes for next iteration: (a) Route paths: dashboard=/dashboard, providers=/control-center/ai-providers, settings=/control-center/overview, recommendations=/intelligence/growth (NOT /intelligence/recommendations). (b) All 6 mutating flows now emit exactly one success toast on completion; error path (toast-error) can be exercised by pointing the frontend at an unreachable backend but was not induced in this run (network is healthy). (c) Notification badge muted tone only activates when backend returns 0 notifications; today it seeds 5. (d) Skip link is off-canvas via top:-60px (not display:none) and moves into view via :focus CSS rule — do not use is_visible() to assert hidden state; assert computed top or focus instead.",
+  "rca of the issue": "N/A — no defects. All 14 features listed in features_or_bugs_to_test are working as specified."
+}

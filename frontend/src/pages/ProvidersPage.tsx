@@ -1,10 +1,12 @@
 import { useEffect, useState } from 'react'
+import { RefreshCw } from 'lucide-react'
 import { api } from '../lib/api'
 import { uiTerminology } from '../lib/ui-terminology'
 import { Button } from '../components/ui/Button'
 import { Card } from '../components/ui/Card'
 import { DataTable } from '../components/ui/DataTable'
 import { StatusBadge } from '../components/ui/StatusBadge'
+import { useToast } from '../lib/toast'
 
 type Provider = {
   provider_id: string
@@ -18,36 +20,44 @@ type Provider = {
 }
 
 export default function ProvidersPage() {
+  const toast = useToast()
   const [providers, setProviders] = useState<Provider[]>([])
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
 
-  const fetchProviders = async () => {
+  const fetchProviders = async (announce = false) => {
     try {
       setLoading(true)
       setError('')
       const response = await api.get<Provider[]>('/ai/providers')
       setProviders(response)
+      if (announce) toast.success('تم تحديث قائمة المزودات')
     } catch (err) {
-      setError(err instanceof Error ? err.message : uiTerminology.messages.loadProvidersFailed)
+      const message = err instanceof Error ? err.message : uiTerminology.messages.loadProvidersFailed
+      setError(message)
+      toast.error(message)
     } finally {
       setLoading(false)
     }
   }
 
   useEffect(() => {
-    void fetchProviders()
+    void fetchProviders(false)
   }, [])
 
   return (
     <div className="page-stack" data-testid="providers-page">
-      <section className="page-hero" data-testid="providers-hero">
+      <section className="page-hero section-lead" data-testid="providers-hero">
         <div>
           <p className="eyebrow">{uiTerminology.pages.aiProviders}</p>
-          <h2 className="page-title">أدر مزودي الذكاء من داخل مركز التحكم</h2>
-          <p className="page-description">تم نقل مزودي الذكاء إلى مركز التحكم حتى تبقى إدارة النظام في مكان واحد بدل التوزيع على صفحات منفصلة.</p>
+          <h2 className="page-title">مزودو الذكاء الحاليون</h2>
+          <p className="page-description">القائمة الحية للمزودات المفعّلة والقدرات المدعومة والأولوية.</p>
         </div>
-        <Button variant="secondary" onClick={fetchProviders} data-testid="providers-refresh-button">{loading ? `${uiTerminology.common.loading}` : 'تحديث القائمة'}</Button>
+        <div className="section-lead__actions">
+          <Button icon={RefreshCw} variant="secondary" loading={loading} onClick={() => fetchProviders(true)} data-testid="providers-refresh-button">
+            {loading ? uiTerminology.common.loading : 'تحديث القائمة'}
+          </Button>
+        </div>
       </section>
       {error ? <p className="error-text" data-testid="providers-error-text">{error}</p> : null}
       <Card title="سجل المزودات" subtitle="مرتبط مباشرة بـ API المزودات الحالية" testId="providers-table-card">

@@ -69,6 +69,7 @@ export function AppShell() {
 
   return (
     <div className="app-shell" data-testid="app-shell">
+      <a href="#workspace-main" className="skip-link" data-testid="skip-link">تخطي إلى المحتوى</a>
       <div
         className={`sidebar-backdrop ${mobileNavOpen ? 'sidebar-backdrop--visible' : ''}`}
         data-testid="sidebar-backdrop"
@@ -116,7 +117,7 @@ export function AppShell() {
                 <Bell size={18} strokeWidth={1.6} />
                 <StatusBadge
                   label={`${notifications.length}`}
-                  tone="active"
+                  tone={notifications.length === 0 ? 'muted' : 'active'}
                   testId="notifications-count-badge"
                 />
               </button>
@@ -144,7 +145,7 @@ export function AppShell() {
           </div>
         </header>
 
-        <main className="workspace" data-testid="workspace-area">
+        <main className="workspace" id="workspace-main" data-testid="workspace-area">
           {showWorkspaceQuickActions ? (
             <QuickActionPanel items={highlightedQuickActions} testId="workspace-top-quick-actions" />
           ) : (
