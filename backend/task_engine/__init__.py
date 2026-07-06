@@ -18,6 +18,19 @@ future capability types (Image / Design / Video / PDF / Audio Intelligence)
 can be added by registering a new TaskDefinition — nothing else.
 """
 
+from .adapters import pipeline_response_to_task_result
+from .capabilities import (
+    BaseCapability,
+    CapabilityFactory,
+    CapabilityKind,
+    CapabilityMetadata,
+    CapabilityRegistry,
+    CapabilityRequest,
+    CapabilityResponse,
+    CapabilityStatus,
+    HealthCheckResult,
+    build_default_mock_registry,
+)
 from .contracts import (
     ExecutionPlan,
     ExecutionStep,
@@ -44,6 +57,7 @@ from .planner import TaskPlanner
 from .registry import TaskRegistry, default_task_registry
 
 __all__ = [
+    # Task-side
     "ExecutionPlan",
     "ExecutionStep",
     "TaskCategory",
@@ -67,4 +81,15 @@ __all__ = [
     "TaskTrace",
     "TaskTraceEvent",
     "default_task_registry",
+    # Capability-side (Epic 2)
+    "BaseCapability",
+    "CapabilityFactory",
+    "CapabilityKind",
+    "CapabilityMetadata",
+    "CapabilityRegistry",
+    "CapabilityRequest",
+    "CapabilityResponse",
+    "CapabilityStatus",
+    "HealthCheckResult",
+    "build_default_mock_registry",
 ]

@@ -10,6 +10,7 @@ from __future__ import annotations
 from typing import Callable, Dict, List, Optional
 
 from .adapters import pipeline_response_to_task_result
+from .capabilities.registry import CapabilityRegistry
 from .contracts import (
     ExecutionPlan,
     TaskCategory,
@@ -31,10 +32,16 @@ class TaskEngine:
         planner: Optional[TaskPlanner] = None,
         executor: Optional[TaskExecutor] = None,
         capability_runner: Optional[CapabilityRunner] = None,
+        capability_registry: Optional[CapabilityRegistry] = None,
     ) -> None:
         self.registry = registry or default_task_registry
         self.planner = planner or TaskPlanner(self.registry)
-        self.executor = executor or TaskExecutor(self.planner, capability_runner)
+        self.executor = executor or TaskExecutor(
+            self.planner,
+            capability_runner=capability_runner,
+            capability_registry=capability_registry,
+        )
+        self.capability_registry = capability_registry
         self._runs: Dict[str, TaskResult] = {}
 
     # ── registry surface ──
@@ -52,8 +59,17 @@ class TaskEngine:
         return self.planner.plan(request)
 
     # ── execution ──
-    def execute(self, request: TaskRequest, runner: Optional[CapabilityRunner] = None) -> TaskResult:
-        result = self.executor.execute(request, runner)
+    def execute(
+        self,
+        request: TaskRequest,
+        runner: Optional[CapabilityRunner] = None,
+        capability_registry: Optional[CapabilityRegistry] = None,
+    ) -> TaskResult:
+        result = self.executor.execute(
+            request,
+            capability_runner=runner,
+            capability_registry=capability_registry or self.capability_registry,
+        )
         self._runs[result.run_id] = result
         return result
 

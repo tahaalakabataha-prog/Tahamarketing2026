@@ -4,16 +4,23 @@ Task Executor.
 Runs a TaskExecution through its lifecycle:
     Created → Validated → Planned → Executing → Completed / Failed / NeedsReview
 
-The executor is capability-agnostic. When a bound `capability_runner` is
-supplied it is used to perform the actual work (a thin adapter over V1
-services). When absent, the executor still runs the full lifecycle but
-produces an empty output — this makes the engine independently testable and
-suitable for a future AI Runtime that swaps the runner.
+The executor is capability-agnostic. It accepts (in priority order):
+    1. An explicit `capability_runner` callable (Epic 1 style)  — highest priority
+    2. A bound `capability_registry` (Epic 2)                    — used per-step
+    3. Neither → still runs the full lifecycle producing an empty output
+
+This ordering guarantees Epic 1 code paths continue to work bit-for-bit
+while Epic 2 gains a first-class dependency-injection path.
 """
 from __future__ import annotations
 
 from typing import Any, Callable, Dict, List, Optional
 
+from .capabilities.contracts import (
+    CapabilityRequest as _CapReq,
+    CapabilityStatus as _CapStatus,
+)
+from .capabilities.registry import CapabilityRegistry
 from .contracts import (
     ExecutionPlan,
     TaskContext,
@@ -31,13 +38,25 @@ CapabilityRunner = Callable[[TaskContext, ExecutionPlan], Dict[str, Any]]
 
 
 class TaskExecutor:
-    def __init__(self, planner: TaskPlanner, capability_runner: Optional[CapabilityRunner] = None) -> None:
+    def __init__(
+        self,
+        planner: TaskPlanner,
+        capability_runner: Optional[CapabilityRunner] = None,
+        capability_registry: Optional[CapabilityRegistry] = None,
+    ) -> None:
         self.planner = planner
         self.capability_runner = capability_runner
+        self.capability_registry = capability_registry
 
     # ── main entry ──
-    def execute(self, request: TaskRequest, capability_runner: Optional[CapabilityRunner] = None) -> TaskResult:
+    def execute(
+        self,
+        request: TaskRequest,
+        capability_runner: Optional[CapabilityRunner] = None,
+        capability_registry: Optional[CapabilityRegistry] = None,
+    ) -> TaskResult:
         runner = capability_runner or self.capability_runner
+        registry = capability_registry or self.capability_registry
         # 1. Resolve definition (may raise → convert into failed result).
         try:
             definition = self.planner.resolve(request)
@@ -80,6 +99,7 @@ class TaskExecutor:
         confidence = definition.confidence
         try:
             if runner is not None:
+                # Epic 1 path — untouched.
                 output = runner(context, plan) or {}
                 executed = list(output.get("_executed_capabilities", []) or [step.capability_id for step in plan.steps])
                 failed = list(output.get("_failed_capabilities", []))
@@ -87,22 +107,81 @@ class TaskExecutor:
                     confidence = float(output["confidence"])
                 for reason in output.get("_reasoning", []) or []:
                     context.reasoning.append(str(reason))
+            elif registry is not None:
+                # Epic 2 path — per-step capability resolution + execution.
+                output, executed, failed, confidence = self._execute_via_registry(
+                    context, plan, registry, definition
+                )
             else:
-                # No runner attached — this is by design (V1 executes through
-                # its own pipeline). Treat as no-op success with empty output.
+                # No runner / registry — logically executed, empty output.
                 executed = [step.capability_id for step in plan.steps]
+
             if failed:
                 self._transition(execution, TaskStatus.NEEDS_REVIEW, "Some capabilities failed", {"failed": failed})
             elif confidence < 55:
                 self._transition(execution, TaskStatus.NEEDS_REVIEW, "Low confidence", {"confidence": confidence})
             else:
                 self._transition(execution, TaskStatus.COMPLETED, "Task completed")
-        except Exception as error:  # noqa: BLE001 — any runner failure must produce a FAILED result
+        except Exception as error:  # noqa: BLE001 — any runner/registry failure produces FAILED
             execution.errors.append({"stage": "execute", "message": str(error)})
             self._transition(execution, TaskStatus.FAILED, "Execution failed", {"reason": str(error)})
 
         return self._build_result(execution, context, plan=plan, output=output, confidence=confidence,
                                   executed=executed, failed=failed)
+
+    # ── Epic 2: per-step execution via registry ──
+    def _execute_via_registry(
+        self,
+        context: TaskContext,
+        plan: ExecutionPlan,
+        registry: CapabilityRegistry,
+        definition: TaskDefinition,
+    ) -> tuple[Dict[str, Any], List[str], List[str], float]:
+        """
+        For each planned step, resolve a capability from the registry and
+        invoke it. Aggregates outputs into a single dict keyed by
+        capability_id, tracks executed / failed, and averages confidence.
+        """
+        aggregate: Dict[str, Any] = {}
+        executed: List[str] = []
+        failed: List[str] = []
+        confidences: List[float] = []
+
+        for step in plan.steps:
+            capability = registry.get(step.capability_id) or registry.resolve_first(
+                task_id=definition.id, capability_id=None
+            )
+            if capability is None:
+                failed.append(step.capability_id)
+                context.reasoning.append(f"القدرة '{step.capability_id}' غير مسجلة")
+                continue
+            if capability.status != _CapStatus.AVAILABLE:
+                failed.append(capability.id)
+                context.reasoning.append(f"القدرة '{capability.id}' غير متاحة ({capability.status.value})")
+                continue
+            cap_request = _CapReq(
+                capability_id=capability.id,
+                task_id=definition.id,
+                kind=capability.kind,
+                payload={**context.validated_inputs, **context.request.input, "task_id": definition.id},
+                mode=context.request.execution_mode.value,
+                correlation_id=context.correlation_id,
+            )
+            response = capability.execute(cap_request)
+            if response.status == _CapStatus.AVAILABLE and response.error is None:
+                executed.append(capability.id)
+                confidences.append(response.confidence or definition.confidence)
+                aggregate[capability.id] = response.output
+            else:
+                failed.append(capability.id)
+                context.reasoning.append(
+                    f"القدرة '{capability.id}' انتهت بحالة {response.status.value}: {response.error or ''}"
+                )
+
+        confidence = sum(confidences) / len(confidences) if confidences else definition.confidence
+        # Provide a canonical view alongside per-capability outputs.
+        aggregate.setdefault("capability_outputs", dict(aggregate))
+        return aggregate, executed, failed, float(confidence)
 
     # ── helpers ──
     def _validate_inputs(self, definition: TaskDefinition, provided: Dict[str, Any]) -> Dict[str, Any]:

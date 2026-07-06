@@ -26,6 +26,108 @@
 
 ## Implemented / Validated
 
+### 2026-07-06 (later²) — Capability Runtime Foundation (Epic 2 · V2) ✅
+الطبقة الثانية من V2. مبنية فوق Task Engine (Epic 1). Provider-agnostic بالكامل، بلا أي API خارجي أو مفاتيح.
+
+**الشروط المحترمة (كلها)**
+- لا تعديل على أي endpoint V1.
+- لا تعديل على أي Response.
+- لا API Keys، لا Providers حقيقيين (OpenAI/Gemini/Claude/OpenRouter — كلهم مؤجلون).
+- لا تعديل على Marketing Workspace / Unified Workspace.
+- كل اختبارات V1 + Epic 1 لا تزال ناجحة.
+
+**Module جديد `/app/backend/task_engine/capabilities/`**
+| File | Lines | Purpose |
+|------|-------|---------|
+| `contracts.py` | ~90 | `CapabilityStatus`, `CapabilityKind`, `CapabilityMetadata`, `CapabilityRequest`, `CapabilityResponse`, `HealthCheckResult` |
+| `base.py` | ~140 | `BaseCapability` (ABC) — يغلّف الأخطاء + latency + status + health |
+| `interfaces.py` | ~130 | 7 واجهات مجرّدة: LLM/Image/Vision/PDF/Audio/Embedding/Tool |
+| `registry.py` | ~110 | `CapabilityRegistry` — تسجيل، بحث، health، selection |
+| `factory.py` | ~110 | `CapabilityFactory` — DI container + Blueprints + build_into |
+| `mocks.py` | ~150 | 7 Mock capabilities + `build_default_mock_registry()` |
+| `__init__.py` | ~55 | Public API |
+
+**العقود الموحدة (Provider-Agnostic)**
+- `CapabilityStatus` (4): `AVAILABLE`, `UNAVAILABLE`, `DISABLED`, `ERROR`.
+- `CapabilityKind` (7): `LLM`, `IMAGE`, `VISION`, `PDF`, `AUDIO`, `EMBEDDING`, `TOOL`.
+- `CapabilityMetadata` (9 حقول موحدة): `id`, `version`, `kind`, `provider`, `supported_tasks`, `supported_modes`, `cost_estimation`, `timeout`, `streaming_support` (+ `tags`, `description`).
+- `CapabilityRequest`: `capability_id`, `task_id`, `kind`, `payload`, `mode`, `timeout`, `correlation_id`, `metadata`.
+- `CapabilityResponse`: `status`, `output`, `latency_ms`, `cost`, `confidence`, `error`, `trace`.
+- `HealthCheckResult`: `status`, `checked_at`, `latency_ms`, `message`.
+
+**7 واجهات مجرّدة (Interfaces فقط، بلا تنفيذ حقيقي)**
+- `LLMCapability.generate(prompt, **options)`
+- `ImageCapability.render(prompt, **options)`
+- `VisionCapability.analyze(image_ref, **options)`
+- `PDFCapability.parse(document_ref, **options)`
+- `AudioCapability.process(audio_ref, **options)` (STT + TTS)
+- `EmbeddingCapability.embed(texts, **options)`
+- `ToolCapability.invoke(tool_name, arguments, **options)`
+
+**Dependency Injection**
+- `CapabilityFactory.provide(name, provider)` → resolver.
+- `factory.register_class(cls, metadata, dependencies=[...])` أو `register_builder`.
+- `factory.build(key)` يُحقن الاعتماديات كـ **kwargs في الـ constructor.
+- `factory.build_into(registry)` — تعبئة registry دفعة واحدة.
+
+**Health Check لكل قدرة**
+- `capability.health_check() → HealthCheckResult` مع `latency_ms` + `status`.
+- `registry.health_check_all()` + `status_summary()` للـ dashboard المستقبلي.
+
+**Executor Integration (Backward Compatible مع Epic 1)**
+- `TaskExecutor.__init__(planner, capability_runner=None, capability_registry=None)`.
+- **أولوية الحل** (بالترتيب): `capability_runner` > `capability_registry` > None.
+- عند وجود `capability_registry` فقط: Executor يحل كل خطوة عبر registry، ينشئ `CapabilityRequest` مع الـ payload الموحّد، يستدعي `capability.execute()`، ويجمع النتائج في `output[capability_id]`.
+- Failed capabilities → `NEEDS_REVIEW` (نفس السلوك السابق).
+- Epic 1 tests بقيت 28/28 ناجحة بلا تعديل واحد على الـ assertions.
+
+**Mock Capabilities (للاختبارات فقط)**
+- `MockLLMCapability`, `MockImageCapability`, `MockVisionCapability`, `MockPDFCapability`, `MockAudioCapability`, `MockEmbeddingCapability`, `MockToolCapability` — كلها deterministic، بلا خارجية، confidence ثابتة.
+- `build_default_mock_registry()` يعطي registry جاهز بالسبعة.
+
+**اختبارات جديدة**: `/app/backend/tests/test_capability_runtime.py` — **31 اختبار**، كلها ✅
+
+| المحور | العدد |
+|--------|------|
+| Contracts (metadata / enums) | 3 |
+| BaseCapability (error wrapping / disabled / health / kind mismatch) | 4 |
+| 7 Mock capabilities work end-to-end | 7 |
+| Registry (register / replace / by_kind / by_task / selection / health / require) | 6 |
+| Factory + DI (class inject / builder / missing dep / kinds summary) | 4 |
+| Task Engine integration (registry-driven / missing / disabled / runner precedence / multi-capability / no-registry) | 6 |
+| Future readiness (future OpenAI-like adapter slots in) | 1 |
+
+**النتيجة الإجمالية بعد Epic 2**
+- `pytest tests/`: **86 passed, 1 skipped** ✅
+  - V1: 27 passed
+  - Epic 1 (Task Engine): 28 passed
+  - Epic 2 (Capability Runtime): 31 passed
+  - Skipped: 1 (Mongo optional)
+- `GET /api/health` → OK ✅
+- `POST /api/workspace/unified-execute` → primary_intent + confidence 100 + errors 0 ✅
+
+**Future Readiness — كيف يُضاف OpenAI/Gemini/Claude لاحقًا بدون تعديل واحد على Task Engine؟**
+```python
+class OpenAIAdapter(LLMCapability):
+    def __init__(self, metadata, client):
+        super().__init__(metadata)
+        self._client = client
+    def generate(self, prompt, **opts):
+        r = self._client.chat.completions.create(model=opts.get("model"), messages=[...])
+        return {"text": r.choices[0].message.content, "_confidence": 90.0}
+
+factory.provide("openai_client", lambda: OpenAI(api_key=os.environ["OPENAI_API_KEY"]))
+factory.register_class(OpenAIAdapter,
+                       metadata=CapabilityMetadata(id="openai.gpt", kind=CapabilityKind.LLM, ...),
+                       dependencies=["openai_client"])
+factory.build_into(registry)
+engine = TaskEngine(capability_registry=registry)
+```
+- 🚫 لا تعديل على Task Engine (Epic 1).
+- 🚫 لا تعديل على العقود (Epic 2 base).
+- 🚫 لا تعديل على executor أو planner أو registry.
+- ✅ اختبار `test_future_openai_style_adapter_slots_in_via_llm_interface` يُبرهن ذلك عمليًا (بلا استدعاء خارجي).
+
 ### 2026-07-06 (later) — Universal Task Engine Foundation (V2 Groundwork) ✅
 أول Epic من V2. هدف: تحويل المنصة تدريجيًا من نظام يعتمد على Workflows إلى نظام Task-oriented — دون أي كسر لـ V1 ودون أي feature مرئي جديد.
 

@@ -1,7 +1,7 @@
 # Master Product Specification · V1 Final
 
 **Product**: Taha Marketing Brain — نظام تشغيل ذكاء الأعمال والتسويق
-**Version**: V1.6 (2026-07-06) — Task Engine Foundation added (V2 groundwork, transparent to V1)
+**Version**: V1.7 (2026-07-06) — Capability Runtime Foundation added (Epic 2 · V2 groundwork, transparent to V1)
 **Owner**: Taha Marketing Brain Product Team
 **Status**: Production-ready · التقييم الكلي: 9.8/10
 **Purpose of this document**: مرجع رسمي واحد يصف المنصة كما استقرت بعد إغلاق V1، ويكون الأساس لكل التخطيط والتطوير المستقبلي (V2).
@@ -1211,4 +1211,190 @@ engine.register(TaskDefinition(
 - ✅ كل contracts الحالية محفوظة كما هي.
 
 **النتيجة**: المنصة الآن تحمل V2 kernel كامل داخليًا، بينما V1 تعمل كما كانت بلا فرق واحد ملحوظ للمستخدم أو للعميل الذي يستدعي API.
+
+---
+
+## 26. Capability Runtime Foundation — Epic 2 (V2, 2026-07-06)
+
+طبقة ثالثة أُضيفت **فوق** Task Engine (Epic 1). Provider-agnostic بالكامل. تحوّل الـ Engine من مجرّد Task planner/executor إلى runtime قادر على تشغيل أي نوع من القدرات (LLM/Image/Vision/PDF/Audio/Embedding/Tool) عبر Dependency Injection وبلا أي معرفة بمزوّد بعينه.
+
+### 26.1 Purpose
+- Task Engine (Epic 1): يعرف "ما هي المهام" ودورة حياتها.
+- Capability Runtime (Epic 2): يعرف "كيف تُنفَّذ" — أي أدوات/محركات/نماذج.
+- Separation-of-Concerns تام: مستقبلاً، إضافة OpenAI/Gemini/Claude = **subclass واحد + register واحد**. لا تعديل على Task Engine.
+
+### 26.2 Module: `/app/backend/task_engine/capabilities/`
+7 ملفات نقية، بلا أي HTTP client أو SDK خارجي:
+| File | Purpose |
+|------|---------|
+| `contracts.py` | 6 عقود Pydantic (Status / Kind / Metadata / Request / Response / Health) |
+| `base.py` | `BaseCapability` (ABC) — يوحّد status/latency/error wrapping/health |
+| `interfaces.py` | 7 واجهات مجرّدة: LLM/Image/Vision/PDF/Audio/Embedding/Tool |
+| `registry.py` | `CapabilityRegistry` — تسجيل/بحث/health/selection |
+| `factory.py` | `CapabilityFactory` — DI container + Blueprints + build_into |
+| `mocks.py` | 7 Mocks + `build_default_mock_registry()` |
+| `__init__.py` | Public API |
+
+### 26.3 CapabilityStatus (4 حالات موحدة)
+```
+AVAILABLE     — جاهز للتنفيذ (default)
+UNAVAILABLE   — لا يمكن الوصول للـ backend (مؤقت)
+DISABLED      — أوقفه المشغّل يدويًا (لا يُختار في selection)
+ERROR         — انتهى تنفيذ سابق بخطأ (يُلتقط في CapabilityResponse.status)
+```
+
+### 26.4 CapabilityKind (7 أنواع)
+`LLM`, `IMAGE`, `VISION`, `PDF`, `AUDIO`, `EMBEDDING`, `TOOL`. أي نوع جديد لاحقًا = إضافة قيمة enum + interface.
+
+### 26.5 CapabilityMetadata (9 حقول موحدة)
+`id`, `version`, `kind` (Enum), `provider` (لا يُستخدم للتحكم — للـ observability فقط), `supported_tasks` (List[str]), `supported_modes` (["sync", "streaming", ...]), `cost_estimation` (float; abstract units), `timeout` (seconds), `streaming_support` (bool) + `tags`, `description`.
+
+### 26.6 BaseCapability — العقد الوحيد الذي يعرفه Engine
+- `execute(request: CapabilityRequest) → CapabilityResponse` (بيست بلوس).
+- `health_check() → HealthCheckResult`.
+- خصائص: `metadata`, `id`, `kind`, `status`.
+- `disable()` / `enable()` / `set_status()`.
+- المسؤوليات الأفقية التي يتولاها Base نيابةً عن كل capability:
+  - **Status short-circuit**: DISABLED / UNAVAILABLE → response مباشر بلا استدعاء `_run`.
+  - **Latency measurement**: بـ `time.perf_counter()`.
+  - **Exception wrapping**: أي `Exception` يتحول لـ `CapabilityResponse(status=ERROR, error=str)`.
+  - **Confidence / cost extraction**: من `_confidence` و `_cost` (control keys).
+  - **Output sanitization**: كل مفتاح يبدأ بـ `_` يُزال من `response.output`.
+
+### 26.7 7 Interfaces (مجرّدة)
+| Interface | Domain method | Payload keys |
+|-----------|---------------|--------------|
+| `LLMCapability` | `generate(prompt, **options)` | `prompt` |
+| `ImageCapability` | `render(prompt, **options)` | `prompt`, `width`, `height` |
+| `VisionCapability` | `analyze(image_ref, **options)` | `image_ref` |
+| `PDFCapability` | `parse(document_ref, **options)` | `document_ref` |
+| `AudioCapability` | `process(audio_ref, **options)` | `audio_ref`, `mode` (stt/tts) |
+| `EmbeddingCapability` | `embed(texts, **options)` | `texts` (List[str]), `dimensions` |
+| `ToolCapability` | `invoke(tool_name, arguments, **options)` | `tool_name`, `arguments` |
+
+### 26.8 CapabilityRegistry
+- `register` / `replace` / `unregister` / `clear` / `has` / `get` / `require`.
+- Queries: `by_kind`, `by_supported_task`, `available`.
+- Selection: `resolve_first(capability_id=?, kind=?, task_id=?, prefer_available=True)`.
+- Health: `health_check_all() → List[HealthCheckResult]` + `status_summary() → {status: count}`.
+
+### 26.9 CapabilityFactory + Dependency Injection
+```python
+factory = CapabilityFactory()
+factory.provide("api_key_bag", lambda: read_secrets())
+factory.provide("http_client", lambda: build_client())
+factory.register_class(
+    OpenAIAdapter,
+    metadata=CapabilityMetadata(id="openai.gpt-x", kind=CapabilityKind.LLM, ...),
+    dependencies=["api_key_bag", "http_client"],
+)
+factory.build_into(registry)  # حقن كل blueprint في registry جاهز
+```
+- Missing dependency → `KeyError` واضح.
+- `register_builder(key, builder_fn, ...)` للحالات التي تحتاج instantiation مخصص.
+- `factory.kinds()` — إحصاء الـ blueprints بحسب النوع.
+
+### 26.10 TaskExecutor — التكامل مع Epic 1 (Backward-Compatible 100%)
+`TaskExecutor.__init__(planner, capability_runner=None, capability_registry=None)`.
+
+**أولوية اختيار طريقة التنفيذ** (بالترتيب):
+1. `capability_runner` (Epic 1) — إن وجد، يفوز. لا تغيير في السلوك.
+2. `capability_registry` (Epic 2) — إن وجد registry ولا runner، Executor يحل كل خطوة عبر registry.
+3. لا شيء → يُعتبر التنفيذ منطقيًا ناجحًا وباستخراج steps فقط.
+
+**سلوك المسار الثاني (registry-driven)**:
+- لكل `step` في `ExecutionPlan.steps`:
+  1. حل `capability` بـ `registry.get(step.capability_id)` أو `resolve_first(task_id=...)`.
+  2. بناء `CapabilityRequest` مع الـ payload الموحّد (`validated_inputs` + `request.input`).
+  3. `capability.execute(cap_request) → CapabilityResponse`.
+  4. تجميع الـ output تحت مفتاح `capability_id`.
+  5. أي فشل → `failed_capabilities`.
+- Confidence النهائي = average لـ `response.confidence` عبر القدرات الناجحة.
+- Fail → `NEEDS_REVIEW`. Low confidence (<55) → `NEEDS_REVIEW`. غير ذلك → `COMPLETED`.
+
+### 26.11 Mock Capabilities (اختبار فقط)
+7 mocks تعطي responses deterministic بلا أي استدعاء خارجي:
+- `MockLLMCapability` → `{text, tokens_used, _confidence=82}`
+- `MockImageCapability` → `{asset_url, width, height, _confidence=78}`
+- `MockVisionCapability` → `{labels, caption, _confidence=80}`
+- `MockPDFCapability` → `{pages, text_snippets, _confidence=75}`
+- `MockAudioCapability` → STT `{transcript, language}` / TTS `{asset_url}`, `_confidence=84/88`
+- `MockEmbeddingCapability` → `{vectors, dimensions, _confidence=70}` (deterministic pseudo-embeddings)
+- `MockToolCapability` → `{tool, arguments, result, _confidence=92}`
+
+### 26.12 Future Readiness — إضافة OpenAI/Gemini/Claude
+**خطوات إضافة أي provider حقيقي مستقبلاً**:
+```python
+# 1) Subclass الواجهة المناسبة
+class OpenAIAdapter(LLMCapability):
+    def __init__(self, metadata, client):
+        super().__init__(metadata); self._client = client
+    def generate(self, prompt, **opts):
+        r = self._client.chat.completions.create(...)
+        return {"text": r.choices[0].message.content, "_confidence": 90.0}
+
+# 2) قدّم الاعتماديات
+factory.provide("openai_client", lambda: OpenAI(api_key=os.environ["OPENAI_API_KEY"]))
+
+# 3) سجّل الـ blueprint
+factory.register_class(
+    OpenAIAdapter,
+    metadata=CapabilityMetadata(
+        id="openai.gpt-x",
+        kind=CapabilityKind.LLM,
+        provider="openai",
+        supported_tasks=["customer_analysis", "recommendation_generation", ...],
+        supported_modes=["sync", "streaming"],
+        cost_estimation=0.002,
+        streaming_support=True,
+    ),
+    dependencies=["openai_client"],
+)
+
+# 4) ابنِ الـ registry واربطها بالـ engine
+factory.build_into(registry)
+engine = TaskEngine(capability_registry=registry)
+```
+
+**ما لن يتغيّر أبدًا**:
+- ❌ لا تعديل على Task Engine (Epic 1).
+- ❌ لا تعديل على العقود.
+- ❌ لا تعديل على TaskExecutor / TaskPlanner / TaskRegistry.
+- ❌ لا تعديل على أي V1 API.
+- ✅ نفس عقود `CapabilityRequest` / `CapabilityResponse` تُستخدم بدون تغيير.
+- ✅ Aggregation + status + health من مسؤولية Base و Registry.
+
+### 26.13 Testing (Full Compatibility)
+`/app/backend/tests/test_capability_runtime.py` — **31 اختبار جديد**، كلها ✅
+- Contracts (3) — enums كاملة وMetadata defaults.
+- BaseCapability (4) — error wrapping / disabled short-circuit / health / kind mismatch.
+- 7 Mocks (7) — كل mock ينتج output صحيح.
+- Registry (6) — تسجيل/replace/by_kind/by_task/resolve_first/health/require.
+- Factory + DI (4) — class injection / builder / missing dep / kinds summary.
+- Task Engine integration (6) — registry-driven / missing / disabled / runner precedence / multi-capability / no-registry (Epic 1 path).
+- Future readiness (1) — OpenAI-like adapter plugs in via `LLMCapability` subclass.
+
+**الإجمالي الكلي بعد Epic 2**:
+- V1: 27 ✅
+- Epic 1 (Task Engine): 28 ✅
+- Epic 2 (Capability Runtime): 31 ✅
+- **Total: 86 passed, 1 skipped** (Mongo optional).
+
+### 26.14 Guardrails
+- ✅ لا تعديل على أي V1 endpoint.
+- ✅ لا Response تغيّرت.
+- ✅ لا API Keys.
+- ✅ لا Providers حقيقيين مربوطين.
+- ✅ لا تعديل على Marketing / Unified Workspace.
+- ✅ Task Engine غير مستخدَم كـ runner من داخل UnifiedRequestPipeline (لا يزال observer فقط).
+- ✅ كل اختبارات V1 + Epic 1 تنجح بلا تعديل.
+
+### 26.15 لماذا هذه المعمارية جاهزة لـ V2 كاملاً
+- **Provider-agnostic**: العقود لا تعرف OpenAI/Gemini/Claude — أي adapter مستقبلي فقط subclass للـ interface.
+- **DI-driven**: كل الأسرار والـ clients تُحقن عبر Factory — لا `os.environ` داخل capabilities.
+- **Observability جاهزة**: latency + status + cost + confidence في كل response بدون كود إضافي.
+- **Streaming-ready**: `streaming_support` و `supported_modes` جاهزان — يحتاج adapter يستخدمهما.
+- **Multi-turn / multi-capability**: `correlation_id` في `CapabilityRequest` جاهز.
+- **Health & rollout**: `capability.disable()` + `registry.status_summary()` كافيان لإطلاق graduated rollouts.
+- **Testability**: 7 Mocks جاهزة → كل ما يُبنى فوق الـ engine يمكن اختباره بلا أي API خارجي.
 
