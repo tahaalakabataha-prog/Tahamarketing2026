@@ -1,12 +1,23 @@
 from typing import Any, Dict, List
 
 from orchestrator.orchestrator import MarketingOrchestrator
+from task_engine import TaskEngine, default_task_registry
+from task_engine.planner import TaskPlanner
 from unified_workspace.models import UnifiedWorkspaceRequest, UnifiedWorkspaceResponse
 
 
 class UnifiedRequestPipeline:
-    def __init__(self, orchestrator: MarketingOrchestrator):
+    def __init__(self, orchestrator: MarketingOrchestrator, task_engine: TaskEngine | None = None):
         self.orchestrator = orchestrator
+        # Optional Task Engine observer. Fully internal: it never touches the
+        # returned response — only records a Task ledger entry per run so the
+        # future AI Runtime can consume V1 executions as Tasks. Default to a
+        # dedicated instance so tests can inspect the ledger without touching
+        # a shared singleton.
+        self.task_engine = task_engine or TaskEngine(
+            registry=default_task_registry,
+            planner=TaskPlanner(default_task_registry),
+        )
 
     def run(self, payload: UnifiedWorkspaceRequest) -> UnifiedWorkspaceResponse:
         normalized_payload = self._normalize_payload(payload)
@@ -21,7 +32,7 @@ class UnifiedRequestPipeline:
         recommendations = self._build_recommendations(service_results)
         growth_plan = self._build_growth_plan(service_results)
         next_steps = self._build_next_steps(service_results)
-        return UnifiedWorkspaceResponse(
+        response = UnifiedWorkspaceResponse(
             request_text=payload.request_text,
             normalized_request=normalized_payload,
             pipeline={
@@ -49,6 +60,15 @@ class UnifiedRequestPipeline:
             business_process=orchestrated.get("shared_context", {}).get("business_process"),
             errors=orchestrated.get("errors", []),
         )
+
+        # Internal-only Task Engine observation. Fire-and-forget: any failure
+        # here MUST NOT affect the response returned to the client.
+        try:
+            self.task_engine.observe(response, task_id="growth_strategy")
+        except Exception:  # noqa: BLE001 — defensive by contract
+            pass
+
+        return response
 
     def _normalize_payload(self, payload: UnifiedWorkspaceRequest) -> Dict[str, Any]:
         request_text = payload.request_text.strip()

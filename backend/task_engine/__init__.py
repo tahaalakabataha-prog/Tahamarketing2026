@@ -1,0 +1,70 @@
+"""
+Universal Task Engine (V2 foundation)
+
+This package is intentionally self-contained. It provides:
+  · Contracts   — TaskRequest / TaskExecution / TaskResult / TaskStatus /
+                  TaskSummary / TaskTrace / TaskDefinition / TaskContext /
+                  ExecutionPlan
+  · Lifecycle   — canonical status enum + legal transitions
+  · Registry    — central registration of Task Definitions
+  · Planner     — request → Execution Plan
+  · Executor    — plan → TaskResult (delegates to existing capability layer)
+  · Engine      — facade wrapping the above
+  · Adapters    — convert existing (V1) pipeline responses to TaskTrace
+
+The engine does NOT own any API route, does NOT own any UI element, and does
+NOT change any V1 behaviour. It layers over existing infrastructure so that
+future capability types (Image / Design / Video / PDF / Audio Intelligence)
+can be added by registering a new TaskDefinition — nothing else.
+"""
+
+from .contracts import (
+    ExecutionPlan,
+    ExecutionStep,
+    TaskCategory,
+    TaskContext,
+    TaskDefinition,
+    TaskExecution,
+    TaskExecutionMode,
+    TaskInput,
+    TaskMetadata,
+    TaskOutput,
+    TaskPriority,
+    TaskRequest,
+    TaskResult,
+    TaskStatus,
+    TaskSummary,
+    TaskTrace,
+    TaskTraceEvent,
+)
+from .engine import TaskEngine
+from .executor import TaskExecutor
+from .lifecycle import TaskLifecycle
+from .planner import TaskPlanner
+from .registry import TaskRegistry, default_task_registry
+
+__all__ = [
+    "ExecutionPlan",
+    "ExecutionStep",
+    "TaskCategory",
+    "TaskContext",
+    "TaskDefinition",
+    "TaskEngine",
+    "TaskExecution",
+    "TaskExecutionMode",
+    "TaskExecutor",
+    "TaskInput",
+    "TaskLifecycle",
+    "TaskMetadata",
+    "TaskOutput",
+    "TaskPlanner",
+    "TaskPriority",
+    "TaskRegistry",
+    "TaskRequest",
+    "TaskResult",
+    "TaskStatus",
+    "TaskSummary",
+    "TaskTrace",
+    "TaskTraceEvent",
+    "default_task_registry",
+]

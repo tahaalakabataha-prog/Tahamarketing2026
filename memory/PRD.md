@@ -26,6 +26,58 @@
 
 ## Implemented / Validated
 
+### 2026-07-06 (later) — Universal Task Engine Foundation (V2 Groundwork) ✅
+أول Epic من V2. هدف: تحويل المنصة تدريجيًا من نظام يعتمد على Workflows إلى نظام Task-oriented — دون أي كسر لـ V1 ودون أي feature مرئي جديد.
+
+**الشروط المحترمة (كلها)**
+- لا تعديل على أي API موجود.
+- لا حذف لأي Capability أو Workflow.
+- لا تغيير في UI/UX/Routes.
+- لا ربط بأي AI Provider حقيقي، لا API Key.
+- كل اختبارات V1 لا تزال تنجح (27/27 + 28 اختبار جديد = 55 نجاح + 1 skipped).
+
+**Module جديد `/app/backend/task_engine/`**
+- `contracts.py` — 14 عقد Pydantic صريح: `TaskStatus`, `TaskExecutionMode`, `TaskPriority`, `TaskCategory`, `TaskInput`, `TaskOutput`, `TaskMetadata`, `TaskDefinition`, `TaskRequest`, `TaskContext`, `ExecutionStep`, `ExecutionPlan`, `TaskTraceEvent`, `TaskTrace`, `TaskExecution`, `TaskResult`, `TaskSummary`.
+- `lifecycle.py` — `TaskLifecycle` مع خريطة انتقالات صريحة (`Created → Validated → Planned → Executing → Completed / Failed / NeedsReview`). أي محاولة انتقال غير مشروع ترفع `ValueError`.
+- `registry.py` — `TaskRegistry` + 7 Tasks جاهزة: `customer_analysis`, `market_analysis`, `recommendation_generation`, `growth_strategy`, `content_generation`, `sales_analysis`, `campaign_analysis`.
+- `planner.py` — `TaskPlanner` يحل الطلب عبر 4 مسارات: task_id صريح ← intent صريح ← heuristic نصي ← افتراضي (`growth_strategy`)، ويُنتج `ExecutionPlan` نقيًا.
+- `executor.py` — `TaskExecutor` يشغّل دورة الحياة الكاملة مع `CapabilityRunner` اختياري (V1 يمر عبر بنيته الحالية، V2 سيحقن runner حقيقي).
+- `adapters.py` — `pipeline_response_to_task_result()` يحول `UnifiedWorkspaceResponse` (V1) إلى `TaskResult` (V2) بدون لمس V1.
+- `engine.py` — Facade `TaskEngine` يجمع Registry + Planner + Executor + ledger داخلي.
+
+**Integration Seam (نقطة واحدة فقط)**
+- `unified_workspace/pipeline.py`: إضافة `TaskEngine` كـ observer داخلي. بعد كل تشغيل يُستدعى `task_engine.observe(response)` داخل `try/except` (fire-and-forget). الاستجابة الصادرة للعميل لم تتغير.
+- لا تغيير على `server.py`، لا endpoints جديدة، لا تعديل contracts.
+
+**Future Readiness — إضافة قدرة جديدة (مثل Image Intelligence) = خطوة واحدة**:
+```python
+engine.register(TaskDefinition(
+    id="image_intelligence_generation",
+    category=TaskCategory.IMAGE,
+    intent="image_generate",
+    required_capabilities=["image_gen_capability"],
+    required_inputs=[TaskInput(name="prompt", kind="string", required=True)],
+    expected_outputs=[TaskOutput(name="asset_url", kind="url")],
+    execution_mode=TaskExecutionMode.ASYNC,
+))
+```
+لا تعديل في Planner/Executor/Engine. اختبار `test_future_task_registration_does_not_touch_engine` يثبت هذا.
+
+**اختبارات جديدة**: `/app/backend/tests/test_task_engine.py` — 28 اختبار يغطي:
+- Task Registration (4 اختبارات) — تسجيل V1 الافتراضي، رفض التسجيل المكرر، الحل بـ id/intent، تسجيل قدرة مستقبلية.
+- Task Planning (5 اختبارات) — 4 مسارات الحل + رفض task_id مجهول.
+- Task Lifecycle (7 اختبارات) — المسار السعيد + 5 انتقالات غير قانونية + إبلاغ عن الحالات النهائية.
+- Contracts round-trip (1 اختبار).
+- Executor (5 اختبارات) — بلا runner، مع runner، confidence منخفض، failure input، ledger.
+- Adapters (4 اختبارات) — 4 حالات V1 → V2.
+- Integration seam (2 اختبار) — pipeline يحمل task_engine + يسجل الرحلة.
+
+**نتائج التنفيذ (بعد التغيير)**
+- `pytest tests/`: **55 passed, 1 skipped** ✅
+- `curl /api/workspace/unified-execute`: يعمل، confidence 100.0 ✅
+- `curl /api/customer/analyze`: يعمل، segment صحيح ✅
+- لا تغيير في response contract لأي endpoint.
+
 ### 2026-07-06 — Product Experience Validation & Workflow Optimization (V1 Freeze) ✅
 آخر مرحلة قبل تجميد V1. مراجعة كاملة كـ Product Owner + UX Architect + Solution Architect. لم تُضَف أي ميزة أو contract جديد؛ التحسينات جميعها على مستوى تجربة الاستخدام والتوحيد.
 

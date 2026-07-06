@@ -1,7 +1,7 @@
 # Master Product Specification · V1 Final
 
 **Product**: Taha Marketing Brain — نظام تشغيل ذكاء الأعمال والتسويق
-**Version**: V1.5 (2026-07-06) — V1 Frozen after Product Experience Validation & Workflow Optimization
+**Version**: V1.6 (2026-07-06) — Task Engine Foundation added (V2 groundwork, transparent to V1)
 **Owner**: Taha Marketing Brain Product Team
 **Status**: Production-ready · التقييم الكلي: 9.8/10
 **Purpose of this document**: مرجع رسمي واحد يصف المنصة كما استقرت بعد إغلاق V1، ويكون الأساس لكل التخطيط والتطوير المستقبلي (V2).
@@ -1076,4 +1076,139 @@ CSS التالي لم يعد يُشار إليه من DOM لكنه لم يُحذ
 
 ### 24.11 تقييم V1 النهائي
 9.8/10 — منتج موحّد، رحلة نظيفة، ولا رحلة مستخدم تحتاج أكثر من 3 نقرات للوصول لأي وظيفة موثّقة. النظام جاهز رسميًا لتجميد V1.
+
+---
+
+## 25. Universal Task Engine — V2 Foundation (2026-07-06)
+
+طبقة جديدة أُضيفت **فوق** V1 دون أي كسر لها. هذه الطبقة هي أساس V2 الذي ستُبنى عليه جميع القدرات المستقبلية (Image / Design / Video / PDF / Audio Intelligence).
+
+### 25.1 Purpose
+تحويل المنصة من نموذج مبني على Workflows محدَّدة → منصة مبنية على **مهام موحّدة** (Universal Tasks) تمر جميعها بنفس دورة الحياة، أيًا كان نوع المدخل (نص/صورة/فيديو/تحليل/تصميم).
+
+### 25.2 Module: `/app/backend/task_engine/`
+| File | Purpose |
+|------|---------|
+| `contracts.py` | 14+ عقد Pydantic صريح مستقل تمامًا عن V1 |
+| `lifecycle.py` | `TaskLifecycle` — انتقالات صريحة قابلة للفحص |
+| `registry.py` | `TaskRegistry` + 7 Tasks جاهزة كتعريفات |
+| `planner.py` | `TaskPlanner` — request → ExecutionPlan (نقي، خالٍ من الجانب البصري) |
+| `executor.py` | `TaskExecutor` — يشغّل الدورة كاملة مع `CapabilityRunner` اختياري |
+| `adapters.py` | تحويل V1 responses → V2 TaskResult (projection فقط) |
+| `engine.py` | `TaskEngine` — Facade يجمع كل ما سبق + ledger داخلي |
+
+### 25.3 Task Definition (شكل موحّد)
+كل Task تحتوي على:
+- `id`, `name`, `category` (Enum ← extendable: customer/market/recommendation/growth/sales/campaign/content/**image/design/video/pdf/audio**/generic)
+- `intent`
+- `required_capabilities: List[str]`
+- `required_inputs: List[TaskInput]` — كل input له `name` + `kind` + `required` + `default`
+- `expected_outputs: List[TaskOutput]`
+- `execution_mode` (Enum: sync/async/streaming/batch)
+- `priority` (Enum: low/normal/high/urgent)
+- `confidence` (baseline)
+- `metadata` (TaskMetadata — extendable)
+
+### 25.4 Registered Default Tasks (7)
+| task_id | category | intent | required_capabilities |
+|---------|----------|--------|-----------------------|
+| `customer_analysis` | customer | `customer_analyze` | `[customer_intelligence]` |
+| `market_analysis` | market | `market_analyze` | `[market_intelligence]` |
+| `recommendation_generation` | recommendation | `recommendation_generate` | 3 قدرات |
+| `growth_strategy` | growth | `growth_execute` | 7 قدرات |
+| `content_generation` | content | `content_intelligence` | `[content_intelligence]` |
+| `sales_analysis` | sales | `sales_intelligence` | `[sales_intelligence]` |
+| `campaign_analysis` | campaign | `campaign_intelligence` | `[campaign_intelligence]` |
+
+### 25.5 Task Lifecycle
+```
+Created → Validated → Planned → Executing → Completed
+                                         → Failed
+                                         → NeedsReview
+```
+- **Enforced** بمنطق `TaskLifecycle.assert_transition(current, target)` — أي قفزة غير مشروعة ترفع `ValueError`.
+- الحالات النهائية: `Completed`, `Failed`, `NeedsReview` (لا خروج منها).
+
+### 25.6 Execution Contracts (Frozen — مصمَّم للـ AI Runtime في V2)
+- `TaskRequest`: طلب موحّد (task_id/intent اختياريان — يُحل بالـ Planner إن غابا).
+- `TaskExecution`: سجل التشغيل مع `TaskTrace` (كل transition + الرسائل والتفاصيل).
+- `TaskResult`: النتيجة النهائية (output + confidence + executed/failed capabilities + next_actions + reasoning + errors + trace).
+- `TaskStatus`: enum موحّد.
+- `TaskSummary`: projection مضغوطة للـ ledgers/dashboards.
+- `TaskTrace`: قائمة `TaskTraceEvent` (timestamped).
+
+### 25.7 Integration مع V1 (نقطة واحدة فقط، آمنة تمامًا)
+- `unified_workspace/pipeline.py`: إضافة observer داخلي `TaskEngine` (يُنشأ افتراضيًا).
+- بعد كل تشغيل ناجح: `task_engine.observe(response)` داخل `try/except` (fire-and-forget).
+- **الاستجابة الصادرة للعميل لم تتغير — بايت واحد**. لا endpoints جديدة، لا Fields جديدة، لا breaking change.
+- لا تعديل على `MarketingOrchestrator`, `services/*`, `business_process/*`, `workflows/*`.
+
+### 25.8 Planner — طرق حل الطلب (بترتيب الأولوية)
+1. `task_id` صريح.
+2. `intent` صريح (Registry يحلّه لـ Task).
+3. Heuristic نصي (`request_text` / `objective` مقابل قاموس صغير).
+4. افتراضي آمن: `growth_strategy` (أوسع Task).
+
+### 25.9 Executor — سلوك التنفيذ
+1. Resolve الـ Task Definition.
+2. Validate inputs → `VALIDATED`.
+3. Build `ExecutionPlan` → `PLANNED`.
+4. `EXECUTING` — إن وُجد `CapabilityRunner` مربوط، يُنفَّذ. إن لم يوجد، تُعتبر القدرات "logically executed" (V1 execution يحدث خارج الـ Executor).
+5. تحديد الحالة النهائية:
+   - `failed_capabilities` غير فارغة → `NEEDS_REVIEW`.
+   - `confidence < 55` → `NEEDS_REVIEW`.
+   - runner ضرب Exception → `FAILED`.
+   - غير ذلك → `COMPLETED`.
+
+### 25.10 Future Readiness — إضافة قدرة جديدة
+إضافة أي نوع مهام مستقبلي = **خطوة واحدة** فقط:
+```python
+engine.register(TaskDefinition(
+    id="image_intelligence_generation",
+    name="Image Intelligence",
+    category=TaskCategory.IMAGE,
+    intent="image_generate",
+    required_capabilities=["image_gen_capability"],
+    required_inputs=[TaskInput(name="prompt", kind="string", required=True)],
+    expected_outputs=[TaskOutput(name="asset_url", kind="url")],
+    execution_mode=TaskExecutionMode.ASYNC,
+    priority=TaskPriority.HIGH,
+))
+```
+- لا تعديل على Planner (يستخدم الـ Registry مباشرة).
+- لا تعديل على Executor (يعمل على أي Task Definition).
+- لا تعديل على Engine (facade محايد).
+- اختبار `test_future_task_registration_does_not_touch_engine` يُثبت ذلك رسميًا.
+
+### 25.11 Integration Map مع V2 Future
+| V2 Runtime Consumer | كيف يستخدم Task Engine |
+|---------------------|------------------------|
+| AI Runtime (real providers) | `TaskExecutor(capability_runner=ai_gateway_runner)` — نفس العقود |
+| Chat mode / multi-turn | Register tasks بـ `execution_mode=STREAMING` |
+| Playbook templates | Compose عدة `TaskRequest` باستخدام `correlation_id` |
+| Export/Sharing | Projections من `TaskResult.trace` → PDF/JSON |
+| Analytics | `engine.list_runs()` + `engine.stats()` |
+
+### 25.12 Testing
+`/app/backend/tests/test_task_engine.py` — **28 اختبار** كلها ناجحة، تغطي:
+- Registration (4) · Planning (5) · Lifecycle (7) · Contracts (1) · Executor (5) · Adapters (4) · Integration seam (2).
+- كل اختبارات V1 (27) لا تزال ناجحة.
+- الإجمالي: **55 passed, 1 skipped (Mongo optional)** ✅.
+
+### 25.13 لماذا هذا الأساس مناسب لـ V2؟
+- **Provider-agnostic**: العقود لا تعرف OpenAI ولا Anthropic ولا Gemini — سيتم حقن `CapabilityRunner` بأي واحد لاحقًا دون تغيير أي عقد.
+- **Multimedia-ready**: `TaskCategory` تشمل بالفعل IMAGE / DESIGN / VIDEO / PDF / AUDIO كقيم شرعية.
+- **Streaming-ready**: `TaskExecutionMode.STREAMING` جاهز — يحتاج فقط runner يستهلك SSE/WebSocket.
+- **Multi-turn ready**: `correlation_id` في `TaskRequest` جاهز لتسلسل مهام مرتبطة.
+- **Observable**: كل تشغيل يمر عبر `TaskTrace` مع timestamp لكل transition — كافٍ لبناء Analytics بلا إعادة تصميم.
+
+### 25.14 Guardrails التي تم احترامها
+- ❌ لا تعديل API خارجية.
+- ❌ لا كسر لأي Workflow حالي.
+- ❌ لا حذف لأي Capability.
+- ❌ لا تغيير لأي Design/UX/Routes/Providers/APIs/Features مرئية.
+- ✅ كل اختبارات V1 نجحت.
+- ✅ كل contracts الحالية محفوظة كما هي.
+
+**النتيجة**: المنصة الآن تحمل V2 kernel كامل داخليًا، بينما V1 تعمل كما كانت بلا فرق واحد ملحوظ للمستخدم أو للعميل الذي يستدعي API.
 
