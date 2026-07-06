@@ -17,8 +17,10 @@ import {
   XCircle,
 } from 'lucide-react'
 import { Card } from '../ui/Card'
+import { ConfidenceValue } from '../ui/ConfidenceValue'
 import { EmptyState } from '../ui/EmptyState'
 import { StatusBadge } from '../ui/StatusBadge'
+import { formatIntent } from '../../lib/labels'
 import type { ExecutionStatus, WorkspaceResult } from '../../lib/workspace-context'
 
 /* ────────────────────────────────────────────────────────────── */
@@ -129,8 +131,7 @@ export function ExecutiveSummary({
     ((result.analysis.confidence ?? 0) + (result.recommendations.confidence ?? 0)) / 2,
   )
   const needsReview = status === 'needs_review' || confidence < 60
-  const primary =
-    result.pipeline.primary_intent ?? result.pipeline.task_type ?? 'مسار موحّد'
+  const primary = formatIntent(result.pipeline.primary_intent ?? result.pipeline.task_type)
   const nextAction = result.next_steps[0] ?? result.recommendations.next_actions[0] ?? '—'
   const failed = result.errors.length > 0 || status === 'failed'
 
@@ -153,13 +154,7 @@ export function ExecutiveSummary({
         </div>
         <div className="exec-summary__row">
           <span className="exec-summary__label">مستوى الثقة</span>
-          <span className="exec-summary__confidence" data-testid="exec-summary-confidence">
-            <span
-              className={`confidence-dot confidence-dot--${confidence >= 75 ? 'high' : confidence >= 55 ? 'mid' : 'low'}`}
-              aria-hidden
-            />
-            <strong>{confidence}%</strong>
-          </span>
+          <ConfidenceValue value={confidence} testId="exec-summary-confidence" />
         </div>
         <div className="exec-summary__row">
           <span className="exec-summary__label">الخطوة التالية</span>

@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useMemo, useState } from 'react'
+import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react'
 import type { ReactNode } from 'react'
 import { api } from '../lib/api'
 
@@ -34,7 +34,7 @@ export function PlatformProvider({ children }: { children: ReactNode }) {
   const [processOverview, setProcessOverview] = useState<ProcessOverview | null>(null)
   const [knowledgeOverview, setKnowledgeOverview] = useState<KnowledgeCollectionResponse | null>(null)
 
-  const refresh = async () => {
+  const refresh = useCallback(async () => {
     try {
       setLoading(true)
       setError(null)
@@ -55,11 +55,11 @@ export function PlatformProvider({ children }: { children: ReactNode }) {
     } finally {
       setLoading(false)
     }
-  }
+  }, [])
 
   useEffect(() => {
     void refresh()
-  }, [])
+  }, [refresh])
 
   const notifications: PlatformSummary['notifications'] = useMemo(() => {
     const activeProviders = providers.filter((item) => item.enabled).length

@@ -1384,8 +1384,15 @@ button, input, textarea, select { font: inherit; color: inherit; }
   max-width: 60%;
   word-break: break-word;
 }
-.exec-summary__confidence {
+.exec-summary__confidence,
+.confidence-value {
   display: inline-flex; align-items: center; gap: var(--space-2);
+}
+.confidence-value strong {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  color: var(--text-primary);
 }
 .confidence-dot {
   width: 10px; height: 10px; border-radius: var(--r-full);

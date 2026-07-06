@@ -3,8 +3,12 @@ import { Rocket, TrendingUp } from 'lucide-react'
 import { api } from '../lib/api'
 import { Button } from '../components/ui/Button'
 import { Card } from '../components/ui/Card'
+import { ConfidenceValue } from '../components/ui/ConfidenceValue'
 import { DataTable } from '../components/ui/DataTable'
 import { EmptyState } from '../components/ui/EmptyState'
+import { ResultSkeleton } from '../components/ui/ResultSkeleton'
+import { StatusBadge } from '../components/ui/StatusBadge'
+import { formatProcessState, processStateTone } from '../lib/labels'
 import { usePlatformSummary } from '../context/platform-context'
 import { useToast } from '../lib/toast'
 
@@ -81,13 +85,15 @@ export default function RecommendationsPage() {
       <div className="content-grid content-grid--two">
         <div ref={resultRef}>
           <Card title="ملخص الخطة" subtitle="أهم المخرجات التنفيذية في لقطة واحدة" testId="recommendations-snapshot-card">
-            {result ? (
+            {loading && !result ? (
+              <ResultSkeleton testId="recommendations-result-loading" />
+            ) : result ? (
               <div className="metric-list">
                 <div data-testid="recommendations-type"><span>الوحدة</span><strong>{result.module}</strong></div>
                 <div data-testid="recommendations-decision"><span>القرار</span><strong>{result.growth_decision}</strong></div>
                 <div data-testid="recommendations-priority"><span>الأولوية</span><strong>{result.priority_score}</strong></div>
-                <div data-testid="recommendations-confidence"><span>الثقة</span><strong>{result.confidence_score}</strong></div>
-                <div data-testid="recommendations-process-state"><span>حالة العملية</span><strong>{result.business_process?.state ?? 'idle'}</strong></div>
+                <div data-testid="recommendations-confidence"><span>الثقة</span><ConfidenceValue value={result.confidence_score} /></div>
+                <div data-testid="recommendations-process-state"><span>حالة العملية</span><StatusBadge label={formatProcessState(result.business_process?.state)} tone={processStateTone(result.business_process?.state)} testId="recommendations-process-state-badge" /></div>
               </div>
             ) : (
               <EmptyState

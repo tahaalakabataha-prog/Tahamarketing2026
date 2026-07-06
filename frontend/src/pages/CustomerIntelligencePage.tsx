@@ -3,9 +3,13 @@ import { Sparkles, UserSearch } from 'lucide-react'
 import { api } from '../lib/api'
 import { Button } from '../components/ui/Button'
 import { Card } from '../components/ui/Card'
+import { ConfidenceValue } from '../components/ui/ConfidenceValue'
 import { DataTable } from '../components/ui/DataTable'
 import { EmptyState } from '../components/ui/EmptyState'
 import { FieldGroup, TextArea, TextInput } from '../components/ui/FormField'
+import { ResultSkeleton } from '../components/ui/ResultSkeleton'
+import { StatusBadge } from '../components/ui/StatusBadge'
+import { formatProcessState, processStateTone } from '../lib/labels'
 import { usePlatformSummary } from '../context/platform-context'
 import { useToast } from '../lib/toast'
 
@@ -90,18 +94,20 @@ export default function CustomerIntelligencePage() {
         </Card>
         <div ref={resultRef}>
           <Card title="ملخص العميل" subtitle="أهم ما تحتاجه لاتخاذ القرار" testId="customer-output-card">
-            {result ? (
+            {loading && !result ? (
+              <ResultSkeleton testId="customer-result-loading" />
+            ) : result ? (
               <div className="metric-list">
                 <div data-testid="customer-output-segment"><span>الشريحة</span><strong>{result.customer_segment}</strong></div>
                 <div data-testid="customer-output-risk"><span>المخاطر</span><strong>{result.risk_level}</strong></div>
-                <div data-testid="customer-output-confidence"><span>الثقة</span><strong>{result.confidence_score}</strong></div>
-                <div data-testid="customer-output-process-state"><span>حالة العملية</span><strong>{result.business_process?.state ?? 'idle'}</strong></div>
+                <div data-testid="customer-output-confidence"><span>الثقة</span><ConfidenceValue value={result.confidence_score} /></div>
+                <div data-testid="customer-output-process-state"><span>حالة العملية</span><StatusBadge label={formatProcessState(result.business_process?.state)} tone={processStateTone(result.business_process?.state)} testId="customer-process-state-badge" /></div>
               </div>
             ) : (
               <EmptyState
                 icon={UserSearch}
                 title="لم يبدأ التحليل بعد"
-                description="اضغط على «حلّل العميل» لتظهر الشريحة والمخاطر والخدمات المقترحة هنا."
+                description="اضغط «حلّل العميل» لتظهر الشريحة والمخاطر والخدمات المقترحة هنا."
                 testId="customer-empty-state"
               />
             )}

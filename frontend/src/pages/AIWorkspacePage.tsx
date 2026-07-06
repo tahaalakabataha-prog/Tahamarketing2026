@@ -2,13 +2,16 @@ import { Bot, Lightbulb, PlayCircle, Rocket, SearchCheck } from 'lucide-react'
 import { useMemo, useRef } from 'react'
 import { api } from '../lib/api'
 import { uiTerminology } from '../lib/ui-terminology'
+import { formatIntent, formatProcessState, processStateTone } from '../lib/labels'
 import { Button } from '../components/ui/Button'
 import { Card } from '../components/ui/Card'
+import { ConfidenceValue } from '../components/ui/ConfidenceValue'
 import { EmptyState } from '../components/ui/EmptyState'
 import { FieldGroup, TextArea, TextInput } from '../components/ui/FormField'
 import { QuickActionPanel } from '../components/ui/QuickActionPanel'
+import { ResultSkeleton } from '../components/ui/ResultSkeleton'
 import { SectionHeader } from '../components/ui/SectionHeader'
-import { SkeletonBlock } from '../components/ui/SkeletonBlock'
+import { StatusBadge } from '../components/ui/StatusBadge'
 import { StatusPill } from '../components/ui/StatusPill'
 import { usePlatformSummary } from '../context/platform-context'
 import { useToast } from '../lib/toast'
@@ -35,9 +38,9 @@ export default function AIWorkspacePage() {
 
   const suggestedActions = useMemo(
     () => [
-      { title: 'تشغيل خطة نمو موحدة', description: 'ابدأ بأكثر مسار استخدامًا لبناء قرار سريع.', path: '/intelligence/growth', icon: Rocket, testId: 'workspace-primary-action-growth' },
-      { title: 'تحليل عميل جديد', description: 'إذا كان لديك عميل أو فرصة جديدة فابدأ من هنا.', path: '/intelligence/customers', icon: SearchCheck, testId: 'workspace-primary-action-customer' },
-      { title: 'مراجعة المعرفة', description: 'تحقق من التكرارات أو الفجوات قبل تشغيل عمليات جديدة.', path: '/operations/knowledge', icon: Lightbulb, testId: 'workspace-primary-action-knowledge' },
+      { title: 'شغّل خطة نمو موحدة', description: 'مسار واحد يجمع كل مخرجات النمو.', path: '/intelligence/growth', icon: Rocket, testId: 'workspace-primary-action-growth' },
+      { title: 'حلّل عميلاً جديدًا', description: 'ابدأ من فهم العميل قبل أي قرار.', path: '/intelligence/customers', icon: SearchCheck, testId: 'workspace-primary-action-customer' },
+      { title: 'راجع المعرفة', description: 'نظّف التكرارات قبل تشغيل مهام جديدة.', path: '/operations/knowledge', icon: Lightbulb, testId: 'workspace-primary-action-knowledge' },
     ],
     [],
   )
@@ -112,7 +115,7 @@ export default function AIWorkspacePage() {
         <div>
           <p className="eyebrow">{uiTerminology.pages.workspace}</p>
           <h2 className="page-title">مساحة العمل — مساعدك التنفيذي</h2>
-          <p className="page-description">اكتب الطلب مرة واحدة — تحصل على تحليل + توصية + خطة نمو + عملية منفّذة، مع بقاء السياق أثناء تنقّلك.</p>
+          <p className="page-description">اكتب طلبك مرة واحدة — التحليل والتوصية وخطة النمو تظهر في نفس الشاشة.</p>
         </div>
         <div className="hero-status" data-testid="workspace-hero-status">
           <StatusPill label="آخر عملية" value={recentProcess?.name ?? 'لا توجد تشغيلات بعد'} testId="workspace-hero-last-process" />
@@ -152,7 +155,7 @@ export default function AIWorkspacePage() {
             </FieldGroup>
           </div>
           <div className="button-row">
-            <Button icon={PlayCircle} loading={isBusy} onClick={handleRun} data-testid="workspace-run-button">{isBusy ? uiTerminology.common.running : 'شغّل المهمة الآن'}</Button>
+            <Button icon={PlayCircle} loading={isBusy} onClick={handleRun} data-testid="workspace-run-button">{isBusy ? uiTerminology.common.running : 'شغّل المهمة'}</Button>
           </div>
           {status === 'failed' ? <p className="error-text" data-testid="workspace-error-text">تعذر تنفيذ المهمة — راجع الاقتراحات الذكية أو أعد المحاولة.</p> : null}
         </Card>
@@ -167,18 +170,14 @@ export default function AIWorkspacePage() {
       <div className="content-grid content-grid--two">
         <Card title="آخر النتيجة الموحّدة" subtitle="لقطة سريعة من آخر تشغيل ناجح" testId="ai-workspace-result-card">
           {isBusy ? (
-            <div className="skeleton-stack" data-testid="workspace-result-loading">
-              <SkeletonBlock className="skeleton-block--lg" testId="workspace-loading-1" />
-              <SkeletonBlock testId="workspace-loading-2" />
-              <SkeletonBlock testId="workspace-loading-3" />
-            </div>
+            <ResultSkeleton testId="workspace-result-loading" />
           ) : lastResult ? (
             <div className="metric-list">
-              <div data-testid="workspace-result-type"><span>النية الرئيسية</span><strong>{lastResult.pipeline.primary_intent ?? '—'}</strong></div>
+              <div data-testid="workspace-result-type"><span>النية الرئيسية</span><strong>{formatIntent(lastResult.pipeline.primary_intent ?? lastResult.pipeline.task_type)}</strong></div>
               <div data-testid="workspace-result-decision"><span>قرار التوصية</span><strong>{lastResult.recommendations.decision ?? '—'}</strong></div>
-              <div data-testid="workspace-result-confidence"><span>ثقة التحليل</span><strong>{lastResult.analysis.confidence ?? 0}</strong></div>
+              <div data-testid="workspace-result-confidence"><span>ثقة التحليل</span><ConfidenceValue value={lastResult.analysis.confidence} /></div>
               <div data-testid="workspace-result-summary"><span>ملخص النمو</span><strong>{lastResult.growth_plan.summary ?? 'لا يوجد ملخص بعد'}</strong></div>
-              <div data-testid="workspace-result-process-state"><span>حالة العملية</span><strong>{lastResult.business_process?.state ?? 'idle'}</strong></div>
+              <div data-testid="workspace-result-process-state"><span>حالة العملية</span><StatusBadge label={formatProcessState(lastResult.business_process?.state)} tone={processStateTone(lastResult.business_process?.state)} testId="workspace-result-process-state-badge" /></div>
             </div>
           ) : (
             <EmptyState
@@ -215,7 +214,7 @@ export default function AIWorkspacePage() {
             <div className="metric-list">
               <div data-testid="workspace-analysis-customer"><span>تحليل العميل</span><strong>{lastResult.analysis.customer_summary}</strong></div>
               <div data-testid="workspace-analysis-market"><span>تحليل السوق</span><strong>{lastResult.analysis.market_summary}</strong></div>
-              <div data-testid="workspace-analysis-task-type"><span>نوع المهمة</span><strong>{lastResult.pipeline.task_type ?? '—'}</strong></div>
+              <div data-testid="workspace-analysis-task-type"><span>نوع المهمة</span><strong>{formatIntent(lastResult.pipeline.task_type)}</strong></div>
             </div>
           </Card>
 
@@ -244,7 +243,7 @@ export default function AIWorkspacePage() {
                     <span>{item.name}</span>
                     <small>{item.execution_sequence.join(' → ')}</small>
                   </div>
-                  <strong>{item.state}</strong>
+                  <StatusBadge label={formatProcessState(item.state)} tone={processStateTone(item.state)} testId={`workspace-executed-process-badge-${index}`} />
                 </div>
               ))}
             </div>

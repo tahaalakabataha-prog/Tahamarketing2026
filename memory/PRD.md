@@ -26,6 +26,64 @@
 
 ## Implemented / Validated
 
+### 2026-07-06 — Product Experience Validation & Workflow Optimization (V1 Freeze) ✅
+آخر مرحلة قبل تجميد V1. مراجعة كاملة كـ Product Owner + UX Architect + Solution Architect. لم تُضَف أي ميزة أو contract جديد؛ التحسينات جميعها على مستوى تجربة الاستخدام والتوحيد.
+
+**قرارات الرحلة والتنقّل**
+- توحيد نقطة الدخول الوحيدة على `/`. المسارات `/dashboard` و `/ai-workspace` أصبحت redirects → `/` (React Router `Navigate replace`). أي مسار غير معروف يعيد لـ `/`.
+- Sub-routes بلا child صريح تُعيد لأول ابن (`/intelligence` → `/intelligence/customers`، `/operations` → `/operations/knowledge`، `/control-center` → `/control-center/overview`).
+- إزالة `/dashboard` من التنقل الأساسي — كان يكرّر Snapshot + Recent Processes الموجودَين في مساحة العمل.
+
+**تنظيف الـ Chrome**
+- إزالة خانة البحث الوهمية في الهيدر (`data-testid="header-search-box"` كانت `aria-hidden` بلا وظيفة).
+- إزالة `sidebar-focus-card` (فقرة تسويقية) من السايدبار.
+- إزالة `nav-link__children` (أسماء الأقسام الفرعية كنص إضافي داخل كل عنصر تنقل).
+- إزالة `sidebar-summary` (إحصاءات في تذييل السايدبار — تكرار مع PlatformSnapshot).
+- إزالة `workspace-top-quick-actions` من AppShell (كان يكرّر السايدبار + QuickActionPanel داخل الصفحة).
+- تقليص `primaryQuickActions` من 5 إلى 3 (Workspace / Growth / Customer).
+
+**Hub pages leaner**
+- Hub parents (Intelligence / Operations / Control Center) أصبحت طبقة تنقّل رفيعة (RouteTabs فقط) — بلا hero منفصل. الـ hero يعرضه الابن. أزال double-hero problem.
+
+**توحيد أنماط النتائج (Result Consistency)**
+- مكوّن جديد `<ConfidenceValue value={n} />` — dot ملوّن + `NN%` بخط JetBrains Mono tabular-nums. تم تطبيقه في: Workspace ExecutiveSummary + Workspace result card + Customer + Market + Recommendations.
+- استخدام `<StatusBadge>` في كل مكان لعرض حالة العملية (بدلاً من raw string `idle`/`running`/`completed`/`failed`).
+- مكوّن جديد `<ResultSkeleton>` (skeleton-stack موحّد) طُبِّق على result cards في: Workspace + Customer + Market + Recommendations + Processes + Providers أثناء التحميل الأولي.
+- إضافة `EmptyState` موحّد لصفحات Processes + Providers عند عدم وجود سجلات.
+
+**اللغة**
+- ملف جديد `/lib/labels.ts` كمصدر واحد لتحويل مفاتيح الـ backend إلى نصوص عربية:
+  - `formatIntent()` — `growth_execute` → «خطة نمو موحّدة»، `customer_analyze` → «تحليل عميل»، إلخ.
+  - `formatProcessState()` — `idle` → «بانتظار البدء»، `running` → «قيد التشغيل»، `completed` → «اكتملت»، `failed` → «فشلت».
+  - `processStateTone()` — `active`/`pending`/`error`/`muted` لـ `StatusBadge`.
+- توحيد فعل زر التشغيل: «شغّل المهمة» (بدلاً من «شغّل المهمة الآن»).
+- تقصير أوصاف Hero + السايدبار وSection-lead لتقليل الضوضاء البصرية.
+- Breadcrumbs الآن ديناميكية: تعرض القسم + الابن الفعلي (بدلاً من ثابت «نظام التشغيل / X»).
+
+**Settings/Overview Redesign**
+- استبدال 3 بطاقات metric عائمة بـ:
+  - Hero + Health Badge («النظام جاهز»/«يحتاج تحقق»).
+  - 4 StatCards متوافقة مع التصميم الموحّد (health / providers / knowledge / processes).
+  - بطاقتان: "النظام والمزودات" + "المعرفة والعمليات" — كل واحدة تقدّم metric-list + shortcut button مباشر إلى صفحة الإدارة المعنيّة.
+
+**Performance**
+- `PlatformProvider.refresh` مُغلَّف بـ `useCallback([])` — منع re-render cascades من التغيير المرجعي.
+
+**Guardrails**
+- جميع الـ `data-testid` القديمة محفوظة (لا كسر لاختبارات testing_agent).
+- عدم أي تغيير على backend contracts.
+- ESLint + TypeScript check: ✅ 0 issues.
+- Cross-viewport: 390×844 mobile + 1440×900 desktop + Dark mode.
+
+**الاختبار اليدوي (post-changes)**
+- `/dashboard` → redirect to `/` ✅
+- `/ai-workspace` → redirect to `/` ✅
+- `/unknown-page` → redirect to `/` ✅
+- Workspace unified execute: primary_intent يظهر كنص عربي («خطة نمو موحّدة»)، confidence بدائرة خضراء، حالة العملية Badge «اكتملت» ✅
+- Customer analyze: skeleton أثناء التحميل → StatusBadge «اكتملت» + ConfidenceValue ✅
+- Mobile drawer: يفتح بضغطة واحدة، 4 عناصر فقط + 3 اختصارات ✅
+- Dark mode: بلا dark-on-dark، تباين واضح ✅
+
 ### 2026-07-05 — UX Foundation & Design System (V1) ✅
 - **Design tokens**: نظام Tokens كامل (Colors, Semantic, Neutrals, Typography, Spacing, Radius, Shadows, Motion) بلونين أساسيين: Iris/Indigo `#4F46E5` للأساسي، Teal `#14B8A6` للثانوي، ودلالات success/warning/error/info.
 - **الخطوط**: `IBM Plex Sans Arabic` (300–700) + `JetBrains Mono` للأرقام. تحميل عبر Google Fonts مع `preconnect`.

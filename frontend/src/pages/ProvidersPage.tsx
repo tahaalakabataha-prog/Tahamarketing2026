@@ -1,10 +1,12 @@
 import { useEffect, useState } from 'react'
-import { RefreshCw } from 'lucide-react'
+import { Cpu, RefreshCw } from 'lucide-react'
 import { api } from '../lib/api'
 import { uiTerminology } from '../lib/ui-terminology'
 import { Button } from '../components/ui/Button'
 import { Card } from '../components/ui/Card'
 import { DataTable } from '../components/ui/DataTable'
+import { EmptyState } from '../components/ui/EmptyState'
+import { SkeletonBlock } from '../components/ui/SkeletonBlock'
 import { StatusBadge } from '../components/ui/StatusBadge'
 import { useToast } from '../lib/toast'
 
@@ -23,6 +25,7 @@ export default function ProvidersPage() {
   const toast = useToast()
   const [providers, setProviders] = useState<Provider[]>([])
   const [loading, setLoading] = useState(false)
+  const [initialLoaded, setInitialLoaded] = useState(false)
   const [error, setError] = useState('')
 
   const fetchProviders = async (announce = false) => {
@@ -38,6 +41,7 @@ export default function ProvidersPage() {
       toast.error(message)
     } finally {
       setLoading(false)
+      setInitialLoaded(true)
     }
   }
 
@@ -50,29 +54,44 @@ export default function ProvidersPage() {
       <section className="page-hero section-lead" data-testid="providers-hero">
         <div>
           <p className="eyebrow">{uiTerminology.pages.aiProviders}</p>
-          <h2 className="page-title">مزودو الذكاء الحاليون</h2>
-          <p className="page-description">القائمة الحية للمزودات المفعّلة والقدرات المدعومة والأولوية.</p>
+          <h2 className="page-title">مزودو الذكاء</h2>
+          <p className="page-description">القائمة الحية للمزودات، القدرات المدعومة، والأولوية.</p>
         </div>
         <div className="section-lead__actions">
           <Button icon={RefreshCw} variant="secondary" loading={loading} onClick={() => fetchProviders(true)} data-testid="providers-refresh-button">
-            {loading ? uiTerminology.common.loading : 'تحديث القائمة'}
+            {loading ? uiTerminology.common.loading : 'حدّث القائمة'}
           </Button>
         </div>
       </section>
       {error ? <p className="error-text" data-testid="providers-error-text">{error}</p> : null}
       <Card title="سجل المزودات" subtitle="مرتبط مباشرة بـ API المزودات الحالية" testId="providers-table-card">
-        <DataTable
-          testId="providers-table"
-          rows={providers}
-          columns={[
-            { key: 'name', label: 'المزود', render: (row) => row.name },
-            { key: 'type', label: 'النوع', render: (row) => row.type },
-            { key: 'capabilities', label: 'القدرات', render: (row) => row.supported_capabilities.join(', ') || '—' },
-            { key: 'priority', label: 'الأولوية', render: (row) => row.priority },
-            { key: 'status', label: 'الحالة', render: (row) => <StatusBadge label={row.status} tone={row.enabled ? 'active' : 'pending'} testId={`provider-status-${row.provider_id}`} /> },
-            { key: 'default', label: 'الافتراضي', render: (row) => row.default_provider ? 'نعم' : 'لا' },
-          ]}
-        />
+        {loading && !initialLoaded ? (
+          <div className="skeleton-stack" data-testid="providers-loading">
+            <SkeletonBlock testId="providers-loading-1" />
+            <SkeletonBlock testId="providers-loading-2" />
+            <SkeletonBlock testId="providers-loading-3" />
+          </div>
+        ) : providers.length === 0 ? (
+          <EmptyState
+            icon={Cpu}
+            title="لا توجد مزودات مسجلة"
+            description="سجّل مزوّد ذكاء واحدًا على الأقل لتفعيل قدرات المسار الموحّد."
+            testId="providers-empty-state"
+          />
+        ) : (
+          <DataTable
+            testId="providers-table"
+            rows={providers}
+            columns={[
+              { key: 'name', label: 'المزود', render: (row) => row.name },
+              { key: 'type', label: 'النوع', render: (row) => row.type },
+              { key: 'capabilities', label: 'القدرات', render: (row) => row.supported_capabilities.join(' · ') || '—' },
+              { key: 'priority', label: 'الأولوية', render: (row) => row.priority },
+              { key: 'status', label: 'الحالة', render: (row) => <StatusBadge label={row.enabled ? 'مفعّل' : 'معطّل'} tone={row.enabled ? 'active' : 'muted'} testId={`provider-status-${row.provider_id}`} /> },
+              { key: 'default', label: 'الافتراضي', render: (row) => row.default_provider ? 'نعم' : '—' },
+            ]}
+          />
+        )}
       </Card>
     </div>
   )

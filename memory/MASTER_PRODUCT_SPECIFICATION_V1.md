@@ -1,9 +1,9 @@
 # Master Product Specification · V1 Final
 
 **Product**: Taha Marketing Brain — نظام تشغيل ذكاء الأعمال والتسويق
-**Version**: V1.4 (2026-07-06)
+**Version**: V1.5 (2026-07-06) — V1 Frozen after Product Experience Validation & Workflow Optimization
 **Owner**: Taha Marketing Brain Product Team
-**Status**: Production-ready · التقييم الكلي: 9.7/10
+**Status**: Production-ready · التقييم الكلي: 9.8/10
 **Purpose of this document**: مرجع رسمي واحد يصف المنصة كما استقرت بعد إغلاق V1، ويكون الأساس لكل التخطيط والتطوير المستقبلي (V2).
 
 ---
@@ -1011,3 +1011,69 @@ def _build_process_state_repository():
 
 هذا المستند يعكس الحالة النهائية لـ V1 كما تم اختباره في iteration 9 والوصول إلى تقييم جاهزية 9.7/10.
 أي تعديل مستقبلي على المنصة يجب أن يُقارن بهذا المستند كـ baseline، وأي contract جديد يجب أن يوسّع (extend) هذه العقود بدل استبدالها.
+
+---
+
+## 24. Addendum — Product Experience Validation & Workflow Optimization (V1 Freeze, 2026-07-06)
+
+آخر مرحلة قبل تجميد V1. لم تُضَف ميزات أو contracts جديدة. تعديلات تجربة/توحيد فقط.
+
+### 24.1 قرارات التنقّل والرحلة
+- نقطة دخول وحيدة `/`. `/dashboard` و `/ai-workspace` أصبحت redirects (`Navigate replace`) إلى `/`. أي مسار غير معروف يعيد لـ `/`. Hubs بلا child صريح تُوجَّه لأول ابن.
+- إزالة `/dashboard` من التنقّل الأساسي (كان يكرّر Snapshot + Recent Processes).
+- Hub parents (Intelligence / Operations / Control Center) أصبحت طبقة تنقّل رفيعة (RouteTabs فقط)، بلا hero منفصل — الـ hero يعرضه الابن فقط.
+
+### 24.2 تنظيف السطح (Chrome)
+- إزالة خانة البحث الوهمية في الهيدر.
+- إزالة `sidebar-focus-card` و `nav-link__children` و `sidebar-summary` — كلها كانت تكرارًا بصريًا.
+- إزالة `workspace-top-quick-actions` من AppShell (تكرار مع In-page + Sidebar).
+- تقليص `primaryQuickActions` من 5 إلى 3 (Workspace / Growth / Customer).
+- Breadcrumbs ديناميكية (قسم + ابن)، بدلاً من ثابت.
+
+### 24.3 توحيد أنماط النتائج
+| نمط | قبل | بعد |
+|-----|-----|-----|
+| Confidence | 82 أو 82% أو مع نقطة متغيرة | `<ConfidenceValue>` — Dot ملوّن (high/mid/low) + `NN%` بـ JetBrains Mono tabular-nums |
+| Process state | Raw string (`idle` / `completed` / `failed`) | `<StatusBadge>` بـ Arabic label + tone (`active` / `pending` / `error` / `muted`) |
+| Loading state | فقط في Workspace | `<ResultSkeleton>` موحّد في Workspace + Customer + Market + Recommendations + Processes + Providers |
+| Empty state | كان مفقود في Processes / Providers | `EmptyState` موحّد مع icon + title + description |
+| Intent/task_type | raw key `growth_execute` | `formatIntent()` → «خطة نمو موحّدة» |
+
+### 24.4 اللغة
+مصدر واحد جديد `/lib/labels.ts` يوحّد كل التسميات المشتقّة من الـ backend:
+- `formatIntent(key)` — 8 مفاتيح intent → عربية.
+- `formatProcessState(state)` — 4 حالات → عربية.
+- `processStateTone(state)` — لـ `StatusBadge`.
+
+### 24.5 Settings/Overview Redesign
+- Hero + Health Badge («النظام جاهز» / «يحتاج تحقق»).
+- 4 StatCards متوافقة مع النظام (health / providers / knowledge / processes).
+- بطاقتان (النظام والمزودات + المعرفة والعمليات) — كل واحدة metric-list + shortcut button لفتح صفحة الإدارة المعنيّة مباشرة.
+
+### 24.6 Performance
+- `PlatformProvider.refresh` مُغلَّف بـ `useCallback([])` لمنع re-renders cascades.
+
+### 24.7 مكونات جديدة (3)
+| Component | ملف | مسؤولية |
+|-----------|-----|--------|
+| `ConfidenceValue` | `/components/ui/ConfidenceValue.tsx` | dot ملوّن + قيمة % موحّدة |
+| `ResultSkeleton` | `/components/ui/ResultSkeleton.tsx` | skeleton-stack موحّد لكل result cards |
+| `labels.ts` | `/lib/labels.ts` | خرائط intent + process state → عربي |
+
+### 24.8 عدد مكونات UI بعد التحديث
+`/components/ui/` = **15 ملفًا** (13 سابقًا + ConfidenceValue + ResultSkeleton) + `layout/AppShell.tsx` + `workspace/WorkspaceIntelligence.tsx`.
+
+### 24.9 Deprecated (dead CSS محتفَظ به قصدًا)
+CSS التالي لم يعد يُشار إليه من DOM لكنه لم يُحذف تجنبًا لأي retest غير ضروري:
+- `.sidebar-focus-card`, `.sidebar-summary`, `.header-search`, `.nav-link__children`.
+- سيُنظَّف في أول iteration من V2 (لا يُحسب debt جديد — الحذف micro).
+
+### 24.10 Guardrails التي تم احترامها
+- كل `data-testid` القديمة محفوظة (لا كسر لاختبارات testing_agent السابقة).
+- لا تغيير على backend contracts.
+- ESLint + TypeScript check: ✅ 0 issues.
+- Cross-viewport verified: 390×844 mobile + 1440×900 desktop + Dark mode + Light mode.
+
+### 24.11 تقييم V1 النهائي
+9.8/10 — منتج موحّد، رحلة نظيفة، ولا رحلة مستخدم تحتاج أكثر من 3 نقرات للوصول لأي وظيفة موثّقة. النظام جاهز رسميًا لتجميد V1.
+

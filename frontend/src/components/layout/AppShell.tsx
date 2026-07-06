@@ -1,25 +1,22 @@
-import { Bell, ChevronLeft, Compass, Menu, Search, X } from 'lucide-react'
+import { Bell, ChevronLeft, Menu, X } from 'lucide-react'
 import { NavLink, Outlet, useLocation } from 'react-router-dom'
 import { useEffect, useMemo, useState } from 'react'
 import { appRoutes, primaryQuickActions } from '../../lib/navigation'
 import { usePlatformSummary } from '../../context/platform-context'
 import { StatusBadge } from '../ui/StatusBadge'
-import { QuickActionPanel } from '../ui/QuickActionPanel'
 import { ThemeToggle } from '../ui/ThemeToggle'
 
 export function AppShell() {
   const [mobileNavOpen, setMobileNavOpen] = useState(false)
   const [notificationsOpen, setNotificationsOpen] = useState(false)
   const location = useLocation()
-  const { notifications, processOverview, knowledgeOverview } = usePlatformSummary() as any
+  const { notifications } = usePlatformSummary()
 
-  // Close drawers on route change
   useEffect(() => {
     setMobileNavOpen(false)
     setNotificationsOpen(false)
   }, [location.pathname])
 
-  // Prevent background scroll while mobile drawer open
   useEffect(() => {
     if (mobileNavOpen) {
       const previous = document.body.style.overflow
@@ -32,40 +29,15 @@ export function AppShell() {
   }, [mobileNavOpen])
 
   const breadcrumbs = useMemo(() => {
-    const current = appRoutes.find(
+    // Primary section
+    const primary = appRoutes.find(
       (route) => location.pathname === route.path || location.pathname.startsWith(`${route.path}/`),
     )
-    return ['نظام التشغيل', current?.name ?? 'مساحة العمل']
+    if (!primary) return ['مساحة العمل']
+    // Active child (if any)
+    const child = primary.children?.find((c) => location.pathname === c.path)
+    return child ? [primary.name, child.name] : [primary.name]
   }, [location.pathname])
-
-  const showWorkspaceQuickActions = location.pathname === '/' || location.pathname === '/ai-workspace'
-
-  const highlightedQuickActions = useMemo(
-    () =>
-      primaryQuickActions.map((action, index) => ({
-        ...action,
-        description:
-          index === 0
-            ? 'ابدأ من هنا ثم انتقل وفق رحلة العمل اليومية'
-            : index === 1
-              ? 'الوصول المباشر إلى مخرجات النمو والتوصيات'
-              : index === 2
-                ? 'ابدأ بفهم العميل قبل أي قرار'
-                : index === 3
-                  ? 'انتقل إلى قراءة السوق والفرص'
-                  : 'كل التحكم الإداري من مكان واحد',
-        testId: `shell-quick-action-${index}`,
-      })),
-    [],
-  )
-
-  const statusSummary = useMemo(
-    () => ({
-      processes: processOverview?.status_counts?.completed ?? 0,
-      knowledge: knowledgeOverview?.summary?.total ?? 0,
-    }),
-    [processOverview, knowledgeOverview],
-  )
 
   return (
     <div className="app-shell" data-testid="app-shell">
@@ -91,7 +63,7 @@ export function AppShell() {
             </button>
             <nav className="breadcrumbs" aria-label="مسار التنقل" data-testid="header-breadcrumbs">
               {breadcrumbs.map((item, index) => (
-                <div key={item} className="breadcrumbs__item" data-testid={`breadcrumb-${index}`}>
+                <div key={`${item}-${index}`} className="breadcrumbs__item" data-testid={`breadcrumb-${index}`}>
                   {index > 0 ? <ChevronLeft size={14} className="rtl-flip" /> : null}
                   <span>{item}</span>
                 </div>
@@ -100,10 +72,6 @@ export function AppShell() {
           </div>
 
           <div className="header-right">
-            <div className="header-search" data-testid="header-search-box" aria-hidden="true">
-              <Search size={16} />
-              <span>ابدأ من مساحة العمل أو انتقل مباشرة لأكثر المهام استخدامًا</span>
-            </div>
             <ThemeToggle />
             <div className="notifications-area" data-testid="notifications-area">
               <button
@@ -126,7 +94,7 @@ export function AppShell() {
                 role="menu"
                 data-testid="notifications-dropdown"
               >
-                {notifications.map((notification: any) => (
+                {notifications.map((notification) => (
                   <div
                     className="notification-item"
                     key={notification.id}
@@ -134,7 +102,7 @@ export function AppShell() {
                   >
                     <StatusBadge
                       label={notification.tone === 'success' ? 'جاهز' : notification.tone === 'warning' ? 'انتبه' : 'معلومة'}
-                      tone={notification.tone === 'warning' ? 'pending' : notification.tone === 'success' ? 'active' : 'active'}
+                      tone={notification.tone === 'warning' ? 'pending' : 'active'}
                       testId={`notification-badge-${notification.id}`}
                     />
                     <p>{notification.title}</p>
@@ -146,11 +114,6 @@ export function AppShell() {
         </header>
 
         <main className="workspace" id="workspace-main" data-testid="workspace-area">
-          {showWorkspaceQuickActions ? (
-            <QuickActionPanel items={highlightedQuickActions} testId="workspace-top-quick-actions" />
-          ) : (
-            <div hidden data-testid="workspace-top-quick-actions" />
-          )}
           <Outlet />
         </main>
       </div>
@@ -164,17 +127,7 @@ export function AppShell() {
           <div className="brand-mark" data-testid="brand-mark">TM</div>
           <div>
             <p className="eyebrow">Taha Marketing Brain</p>
-            <h1 className="brand-title" data-testid="brand-title">نظام تشغيل ذكاء الأعمال والتسويق</h1>
-          </div>
-        </div>
-
-        <div className="sidebar-focus-card" data-testid="sidebar-focus-card">
-          <div className="sidebar-focus-card__icon"><Compass size={18} strokeWidth={1.6} /></div>
-          <div>
-            <strong data-testid="sidebar-focus-title">ابدأ من مساحة العمل</strong>
-            <p data-testid="sidebar-focus-description">
-              المنصة الآن منظّمة حسب رحلة الاستخدام: بدءًا من الطلب، ثم التحليل، ثم العمليات، ثم التحكم الإداري.
-            </p>
+            <h1 className="brand-title" data-testid="brand-title">نظام تشغيل ذكاء الأعمال</h1>
           </div>
         </div>
 
@@ -194,16 +147,6 @@ export function AppShell() {
                 <div>
                   <span>{route.name}</span>
                   <small>{route.description}</small>
-                  {route.children?.length ? (
-                    <div
-                      className="nav-link__children"
-                      data-testid={`nav-link-children-${route.path.replace('/', '').replace('/', '-') || 'root'}`}
-                    >
-                      {route.children.map((child) => (
-                        <span key={child.path}>{child.name}</span>
-                      ))}
-                    </div>
-                  ) : null}
                 </div>
               </NavLink>
             )
@@ -211,7 +154,7 @@ export function AppShell() {
         </nav>
 
         <div className="sidebar-footer" data-testid="sidebar-footer">
-          <p className="eyebrow">الإجراءات السريعة</p>
+          <p className="eyebrow">اختصارات</p>
           <div className="quick-grid">
             {primaryQuickActions.map((action) => {
               const Icon = action.icon
@@ -227,14 +170,6 @@ export function AppShell() {
                 </NavLink>
               )
             })}
-          </div>
-          <div className="sidebar-summary" data-testid="sidebar-summary">
-            <div data-testid="sidebar-summary-processes">
-              <span>عمليات مكتملة</span><strong>{statusSummary.processes}</strong>
-            </div>
-            <div data-testid="sidebar-summary-knowledge">
-              <span>عناصر معرفة</span><strong>{statusSummary.knowledge}</strong>
-            </div>
           </div>
         </div>
       </aside>

@@ -3,9 +3,13 @@ import { Sparkles, LineChart } from 'lucide-react'
 import { api } from '../lib/api'
 import { Button } from '../components/ui/Button'
 import { Card } from '../components/ui/Card'
+import { ConfidenceValue } from '../components/ui/ConfidenceValue'
 import { DataTable } from '../components/ui/DataTable'
 import { EmptyState } from '../components/ui/EmptyState'
 import { FieldGroup, TextArea, TextInput } from '../components/ui/FormField'
+import { ResultSkeleton } from '../components/ui/ResultSkeleton'
+import { StatusBadge } from '../components/ui/StatusBadge'
+import { formatProcessState, processStateTone } from '../lib/labels'
 import { usePlatformSummary } from '../context/platform-context'
 import { useToast } from '../lib/toast'
 
@@ -89,12 +93,14 @@ export default function MarketIntelligencePage() {
         </Card>
         <div ref={resultRef}>
           <Card title="ملخص القرار" subtitle="النتيجة السوقية الحالية" testId="market-decision-card">
-            {result ? (
+            {loading && !result ? (
+              <ResultSkeleton testId="market-result-loading" />
+            ) : result ? (
               <div className="metric-list">
                 <div data-testid="market-analysis-type"><span>نوع التحليل</span><strong>{result.analysis_type}</strong></div>
                 <div data-testid="market-decision"><span>القرار</span><strong>{result.recommended_decision}</strong></div>
-                <div data-testid="market-confidence"><span>الثقة</span><strong>{result.confidence_score}</strong></div>
-                <div data-testid="market-process-state"><span>حالة العملية</span><strong>{result.business_process?.state ?? 'idle'}</strong></div>
+                <div data-testid="market-confidence"><span>الثقة</span><ConfidenceValue value={result.confidence_score} /></div>
+                <div data-testid="market-process-state"><span>حالة العملية</span><StatusBadge label={formatProcessState(result.business_process?.state)} tone={processStateTone(result.business_process?.state)} testId="market-process-state-badge" /></div>
               </div>
             ) : (
               <EmptyState

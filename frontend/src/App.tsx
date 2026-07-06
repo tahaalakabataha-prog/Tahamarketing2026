@@ -1,8 +1,7 @@
-import { BrowserRouter, Route, Routes } from 'react-router-dom'
+import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
 import { AppShell } from './components/layout/AppShell'
 import { PlatformProvider } from './context/platform-context'
 import { WorkspaceProvider } from './lib/workspace-context'
-import DashboardPage from './pages/DashboardPage'
 import AIWorkspacePage from './pages/AIWorkspacePage'
 import ControlCenterPage from './pages/ControlCenterPage'
 import CustomerIntelligencePage from './pages/CustomerIntelligencePage'
@@ -23,22 +22,27 @@ export default function App() {
           <Routes>
             <Route path="/" element={<AppShell />}>
               <Route index element={<AIWorkspacePage />} />
-              <Route path="ai-workspace" element={<AIWorkspacePage />} />
-              <Route path="dashboard" element={<DashboardPage />} />
+              {/* Legacy aliases → single canonical Workspace route */}
+              <Route path="ai-workspace" element={<Navigate to="/" replace />} />
+              <Route path="dashboard" element={<Navigate to="/" replace />} />
               <Route path="intelligence" element={<IntelligenceHubPage />}>
+                <Route index element={<Navigate to="/intelligence/customers" replace />} />
                 <Route path="customers" element={<CustomerIntelligencePage />} />
                 <Route path="market" element={<MarketIntelligencePage />} />
                 <Route path="growth" element={<RecommendationsPage />} />
               </Route>
               <Route path="operations" element={<OperationsHubPage />}>
+                <Route index element={<Navigate to="/operations/knowledge" replace />} />
                 <Route path="knowledge" element={<KnowledgePage />} />
                 <Route path="processes" element={<ProcessesPage />} />
               </Route>
               <Route path="control-center" element={<ControlCenterPage />}>
+                <Route index element={<Navigate to="/control-center/overview" replace />} />
                 <Route path="overview" element={<SettingsPage />} />
                 <Route path="ai-providers" element={<ProvidersPage />} />
               </Route>
             </Route>
+            <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
         </BrowserRouter>
       </WorkspaceProvider>

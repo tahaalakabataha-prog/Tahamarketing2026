@@ -1,11 +1,9 @@
 import {
   Bot,
   BrainCircuit,
-  Cpu,
   FolderKanban,
   Lightbulb,
   LayoutPanelTop,
-  Sparkles,
   Users,
 } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
@@ -18,13 +16,19 @@ export type AppRoute = {
   children?: Array<{ path: string; name: string }>
 }
 
+// Primary navigation — one short description per section (no double vocab).
 export const appRoutes: AppRoute[] = [
-  { path: '/', name: 'مساحة العمل', icon: Bot, description: 'نقطة البداية الرئيسية لجميع العمليات.' },
+  {
+    path: '/',
+    name: 'مساحة العمل',
+    icon: Bot,
+    description: 'نقطة البداية اليومية.',
+  },
   {
     path: '/intelligence',
     name: 'الذكاء التجاري',
     icon: BrainCircuit,
-    description: 'تحليل العميل والسوق والنمو في منطقة موحدة.',
+    description: 'العميل · السوق · النمو.',
     children: [
       { path: '/intelligence/customers', name: 'ذكاء العملاء' },
       { path: '/intelligence/market', name: 'ذكاء السوق' },
@@ -35,7 +39,7 @@ export const appRoutes: AppRoute[] = [
     path: '/operations',
     name: 'العمليات والمعرفة',
     icon: FolderKanban,
-    description: 'تشغيل العمليات وإدارة المعرفة من مكان واحد.',
+    description: 'المعرفة · إجراءات العمل.',
     children: [
       { path: '/operations/knowledge', name: 'إدارة المعرفة' },
       { path: '/operations/processes', name: 'إجراءات العمل' },
@@ -45,7 +49,7 @@ export const appRoutes: AppRoute[] = [
     path: '/control-center',
     name: 'مركز التحكم',
     icon: LayoutPanelTop,
-    description: 'إدارة النظام والمزودات والإعدادات.',
+    description: 'النظام · المزودات.',
     children: [
       { path: '/control-center/overview', name: 'نظرة عامة' },
       { path: '/control-center/ai-providers', name: 'مزودو الذكاء' },
@@ -53,10 +57,10 @@ export const appRoutes: AppRoute[] = [
   },
 ]
 
+// Trimmed to the 3 highest-value shortcuts. The remainder is reachable
+// via the primary nav; extra chrome only adds noise.
 export const primaryQuickActions = [
-  { title: 'ابدأ من مساحة العمل', path: '/', icon: Sparkles },
-  { title: 'شغّل خطة نمو موحدة', path: '/intelligence/growth', icon: Lightbulb },
-  { title: 'تحليل عميل جديد', path: '/intelligence/customers', icon: Users },
-  { title: 'تحليل السوق الحالي', path: '/intelligence/market', icon: BrainCircuit },
-  { title: 'افتح مركز التحكم', path: '/control-center/overview', icon: Cpu },
+  { title: 'مساحة العمل', path: '/', icon: Bot },
+  { title: 'خطة النمو', path: '/intelligence/growth', icon: Lightbulb },
+  { title: 'ذكاء العملاء', path: '/intelligence/customers', icon: Users },
 ]
