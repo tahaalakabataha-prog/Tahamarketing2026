@@ -46,6 +46,8 @@ from services.growth_models import (
 )
 from services.market_intelligence_service import MarketAnalyzeRequest, MarketAnalysisResponse
 from services.recommendation_service import RecommendationRequest, RecommendationResponse
+from task_engine import TaskEngine, default_task_registry
+from task_engine.planner import TaskPlanner
 from unified_workspace.models import UnifiedWorkspaceRequest, UnifiedWorkspaceResponse
 from unified_workspace.pipeline import UnifiedRequestPipeline
 from workflows.customer_acquisition_workflow import CustomerAcquisitionWorkflow
@@ -91,9 +93,16 @@ engine = CoreIntelligenceEngine(Path(__file__).resolve().parent.parent)
 provider_manager = ProviderManager()
 ai_gateway = AIGateway(provider_manager=provider_manager)
 process_state_repository = _build_process_state_repository()
-marketing_orchestrator = MarketingOrchestrator(engine, process_state_repository=process_state_repository)
+# Shared V2 Task Engine — observes every unified pipeline run AND every
+# orchestrator run in a single ledger. Fully internal; no API surface added.
+task_engine = TaskEngine(registry=default_task_registry, planner=TaskPlanner(default_task_registry))
+marketing_orchestrator = MarketingOrchestrator(
+    engine,
+    process_state_repository=process_state_repository,
+    task_engine=task_engine,
+)
 knowledge_management_service = KnowledgeManagementService(Path(__file__).resolve().parent.parent, engine)
-unified_request_pipeline = UnifiedRequestPipeline(marketing_orchestrator)
+unified_request_pipeline = UnifiedRequestPipeline(marketing_orchestrator, task_engine=task_engine)
 customer_acquisition_workflow = CustomerAcquisitionWorkflow(marketing_orchestrator)
 market_analysis_workflow = MarketAnalysisWorkflow(marketing_orchestrator, "market_analysis", "/api/market/analyze", "market.analyze")
 market_opportunities_workflow = MarketAnalysisWorkflow(marketing_orchestrator, "market_opportunities", "/api/market/opportunities", "market.opportunities")

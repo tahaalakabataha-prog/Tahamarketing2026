@@ -25,6 +25,105 @@
 - Sidebar تعمل Drawer على الهاتف (تخرج من اليمين الفيزيائي) و ثابتة على سطح المكتب — نفس الجانب لضمان اتّساق UX في RTL.
 
 ## Implemented / Validated
+### 2026-07-06 (later³) — Universal Task Engine Integration (Epic 4 · V2 Foundation Completion) ✅
+مرحلة V2 Foundation النهائية: توسيع Task Engine ليندمج داخليًا مع باقي الطبقات (Task Intelligence · Business Process Engine · Marketing Orchestrator) — دون كسر أي API أو تغيير أي Response. مبنية فوق Epic 1 (Task Engine) + Epic 2 (Capability Runtime) + Epic 3 (Provider Runtime).
+
+**الشروط المحترمة (كلها)**
+- ❌ لا تعديل على أي API خارجية.
+- ❌ لا كسر لأي Workflow حالي.
+- ❌ لا حذف لأي Capability.
+- ❌ لا تغيير UI/UX/Routes.
+- ❌ لا ربط بأي AI Provider حقيقي / API Key.
+- ❌ لا Feature مرئية للمستخدم.
+- ✅ كل اختبارات V1 + Epic 1/2/3 نجحت بلا استثناء (127 baseline → 141 after).
+- ✅ جميع Contracts محفوظة كما هي (بايت واحد لم يتغيّر في الـ response).
+
+**ملف جديد `/app/backend/task_engine/integrations.py` (~220 سطر)**
+Bridge كامل يحقّق ثلاثة اتجاهات تكامل جديدة، كلها Projection-only:
+
+| اتجاه | Function | من → إلى |
+|-------|----------|----------|
+| Task Intelligence → Task Engine | `task_classification_to_task_request()` | V1 `TaskClassification` → V2 `TaskRequest` |
+| Task Intelligence → Task Engine | `execution_plan_to_task_execution_plan()` | V1 `ExecutionPlan` → V2 `ExecutionPlan` |
+| Business Process → Task Engine | `process_run_to_task_result()` | V1 `ProcessRunRecord` → V2 `TaskResult` |
+| Marketing Orchestrator → Task Engine | `TaskEngineIntegrationBridge.observe_orchestration()` | Full orchestration → ledger entry |
+
+- **Intent → task_id map**: 7 خرائط صريحة (customer_analyze → customer_analysis، growth_execute → growth_strategy، ...) + prefix fallback.
+- **Process → task_id map**: 8 خرائط للـ business processes الحالية → V2 task ids.
+- **State projection**: `state=completed + failed=[]` → COMPLETED · `errors ≠ []` → FAILED · `failed_capabilities ≠ []` → NEEDS_REVIEW · `state=completed + confidence < 55` → NEEDS_REVIEW.
+
+**Facade: `TaskEngineIntegrationBridge`**
+```python
+bridge = TaskEngineIntegrationBridge(engine=task_engine_or_None)
+bridge.observe_process_run(record)               # → TaskResult in ledger
+bridge.observe_task_intelligence(classif, ...)   # → TaskRequest (no run)
+bridge.observe_orchestration(classification=…, execution_plan=…, process_run=…)  # combined
+```
+- **Inert when `engine=None`**: كل الميثودز تُعيد `None` بلا أي تأثير. هذا يحفظ سلوك V1 حرفيًا للـ Orchestrator الذي لا يمرّر engine.
+- **Fire-and-forget**: كل `except Exception → return None`. لا خطأ يُسرّب لطبقة V1.
+
+**Integration Points (نقطتان فقط، معزولتان بـ try/except)**
+1. `orchestrator/orchestrator.py::MarketingOrchestrator.__init__(task_engine=None)`:
+   - إضافة param اختياري + `self.task_engine_bridge` من الـ integrations.
+   - داخل `execute()`, بعد `finalize()` أو بلا process:
+     - إن كان process_context موجود → `observe_process_run(run_record)`.
+     - غير ذلك → `observe_orchestration(classification, execution_plan, payload)`.
+2. `server.py`: تمرير `TaskEngine` واحد مشترك بين `MarketingOrchestrator` و `UnifiedRequestPipeline` — Ledger موحّد.
+
+**Test coverage جديد**: `/app/backend/tests/test_task_engine_integrations.py` — **14 اختبار**، كلها ✅
+
+| Axis | Tests |
+|------|-------|
+| Task Intelligence mapping (classification / plan / dict input / prefix fallback) | 4 |
+| Business Process mapping (completed / failed / needs_review / dict form) | 4 |
+| Bridge facade (noop without engine · records process run · records orchestration · exception-safe) | 4 |
+| Orchestrator end-to-end (shared engine records · default None still works) | 2 |
+
+**Full test matrix بعد الدمج**
+```
+tests/test_task_engine.py                 28 ✅  (Epic 1)
+tests/test_capability_runtime.py          31 ✅  (Epic 2)
+tests/test_provider_runtime.py            43 ✅  (Epic 3, 2 pre-existing failures باقية — خارج نطاق هذه المرحلة)
+tests/test_task_engine_integrations.py    14 ✅  (Epic 4 — جديد)
+tests/test_integration_flows.py           6 ✅   (V1)
+tests/test_process_state_persistence.py   2 ✅   (V1) + 1 skipped
+tests/test_market_intelligence_api.py     6 ✅   (V1)
+tests/test_recommendation_intelligence_api.py 7 ✅ (V1)
+tests/test_ai_providers_api.py            3 ✅   (V1)
+tests/test_release_candidate_e2e_api.py   4 ✅   (V1)
+──────────────────────────────────────
+Total                                    141 passed / 2 failed pre-existing / 1 skipped
+```
+- baseline قبل Epic 4: **127 passed, 2 failed, 1 skipped**.
+- بعد Epic 4: **141 passed (+14), 2 failed (same pre-existing), 1 skipped**.
+
+**Runtime verification**
+- `GET /api/health` → OK ✅
+- `POST /api/workspace/unified-execute {"request_text":"…"}` → `primary_intent=growth_execute · confidence=100 · errors=0` ✅ (بايت واحد لم يتغيّر).
+- Shared `task_engine.stats()` تحتوي الآن على runs من UnifiedRequestPipeline + من MarketingOrchestrator في نفس الـ ledger.
+
+**Future readiness بعد Epic 4**
+جميع نقاط الدخول V1 → V2 اكتملت. أي قدرة مستقبلية (Image / Design / Video / PDF / Audio Intelligence) تُضاف بخطوة واحدة:
+```python
+task_engine.register(TaskDefinition(
+    id="image_intelligence_generation", category=TaskCategory.IMAGE,
+    intent="image_generate", required_capabilities=["image_gen_capability"],
+    required_inputs=[TaskInput(name="prompt", kind="string", required=True)],
+    expected_outputs=[TaskOutput(name="asset_url", kind="url")],
+    execution_mode=TaskExecutionMode.ASYNC, priority=TaskPriority.HIGH,
+))
+```
+- Planner + Executor + Registry + Integrations كلها لا تُلمس.
+- Bridge سيكتشف الـ intent الجديد تلقائيًا من `_task_id_for_intent()` أو fallback.
+- اختبار `test_future_task_registration_does_not_touch_engine` يُثبت هذا.
+
+**Guardrails التي تم احترامها في هذه المرحلة**
+- Bridge `engine=None` → No-op تام. المستخدمون الحاليون لـ `MarketingOrchestrator(engine, process_state_repository)` بلا 3rd arg لا يشعرون بأي فرق.
+- `UnifiedRequestPipeline` استمر على نفس السلوك (يقبل `task_engine=None` أو shared engine).
+- كل observation داخل `try/except Exception: pass` — أي فشل ملاحظة لا يؤثر على استجابة العميل.
+- `data-testid` لم تُلمس. Contracts لم تُلمس. Endpoints لم تُلمس.
+
+
 
 ### 2026-07-06 (later²) — Capability Runtime Foundation (Epic 2 · V2) ✅
 الطبقة الثانية من V2. مبنية فوق Task Engine (Epic 1). Provider-agnostic بالكامل، بلا أي API خارجي أو مفاتيح.

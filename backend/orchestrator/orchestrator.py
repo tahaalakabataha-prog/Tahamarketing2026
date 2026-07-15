@@ -9,6 +9,8 @@ from business_process.process_models import ProcessStateView
 from business_process.process_state_repository import InMemoryProcessStateRepository, ProcessStateRepository
 from core_intelligence.engine import CoreIntelligenceEngine
 from services.base_intelligence_service import BaseIntelligenceService
+from task_engine import TaskEngine
+from task_engine.integrations import TaskEngineIntegrationBridge
 from task_intelligence.capability_mapper import CapabilityMapper
 from task_intelligence.execution_plan import ExecutionPlan
 from task_intelligence.execution_planner import ExecutionPlanner
@@ -21,7 +23,12 @@ from .response_aggregator import ResponseAggregator
 
 
 class MarketingOrchestrator:
-    def __init__(self, core_engine: CoreIntelligenceEngine, process_state_repository: ProcessStateRepository | None = None):
+    def __init__(
+        self,
+        core_engine: CoreIntelligenceEngine,
+        process_state_repository: ProcessStateRepository | None = None,
+        task_engine: TaskEngine | None = None,
+    ):
         self.core_engine = core_engine
         self._discover_service_plugins()
         self.services = self._build_services()
@@ -34,6 +41,11 @@ class MarketingOrchestrator:
         self.process_state_repository = process_state_repository or InMemoryProcessStateRepository()
         self.dispatcher = RequestDispatcher(self.services)
         self.aggregator = ResponseAggregator()
+        # Optional V2 Task Engine observer bridge. Default None keeps V1 behaviour
+        # bit-for-bit; when supplied, every orchestration is projected into the
+        # shared engine ledger — no API/response change.
+        self.task_engine = task_engine
+        self.task_engine_bridge = TaskEngineIntegrationBridge(engine=task_engine)
 
     def _discover_service_plugins(self) -> None:
         import services
@@ -112,6 +124,23 @@ class MarketingOrchestrator:
                 "failed_capabilities": run_record.failed_capabilities,
                 "execution_sequence": run_record.execution_sequence,
             }
+            # Fire-and-forget V2 Task Engine observation of this process run.
+            # Guarded: no engine → no-op; any exception → swallowed.
+            try:
+                self.task_engine_bridge.observe_process_run(run_record)
+            except Exception:  # noqa: BLE001 — defensive by contract
+                pass
+        else:
+            # Even without a business process we still expose the classification /
+            # execution plan into the V2 engine — fire-and-forget.
+            try:
+                self.task_engine_bridge.observe_orchestration(
+                    classification=classification,
+                    execution_plan=context.execution_plan,
+                    payload=payload,
+                )
+            except Exception:  # noqa: BLE001 — defensive by contract
+                pass
 
         return self.aggregator.aggregate(context, service_results)
 

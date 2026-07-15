@@ -52,6 +52,12 @@ from .contracts import (
 )
 from .engine import TaskEngine
 from .executor import TaskExecutor
+from .integrations import (
+    TaskEngineIntegrationBridge,
+    execution_plan_to_task_execution_plan,
+    process_run_to_task_result,
+    task_classification_to_task_request,
+)
 from .lifecycle import TaskLifecycle
 from .planner import TaskPlanner
 from .registry import TaskRegistry, default_task_registry
@@ -80,6 +86,10 @@ __all__ = [
     "TaskSummary",
     "TaskTrace",
     "TaskTraceEvent",
+    "TaskEngineIntegrationBridge",
+    "task_classification_to_task_request",
+    "execution_plan_to_task_execution_plan",
+    "process_run_to_task_result",
     "default_task_registry",
     # Capability-side (Epic 2)
     "BaseCapability",
