@@ -62,6 +62,12 @@ from ai_runtime import (
     get_runtime as get_ai_runtime,
     list_models as ai_runtime_list_models,
 )
+from executive import (
+    ApprovalStatus as ExecutiveApprovalStatus,
+    ExecutiveRequest,
+    ExecutiveResult,
+    get_engine as get_executive_engine,
+)
 
 
 app = FastAPI(title="Taha Marketing Brain Core Intelligence API")
@@ -521,4 +527,110 @@ def ai_runtime_complete(request: AIRuntimeChatRequest) -> dict:
 def ai_runtime_cache_clear() -> dict:
     _ai_runtime.cache.clear()
     return {"cleared": True, "stats": _ai_runtime.cache.stats()}
+
+
+
+# ─── Executive Intelligence endpoints ──────────────────────────────────────
+# The Executive is the top-level orchestrator: it understands the request,
+# analyses it, plans, executes, evaluates, retries if needed, and approves
+# before returning to the caller. All endpoints below are additive; NO
+# existing route is modified.
+
+_executive_engine = get_executive_engine()
+
+
+@app.post("/api/executive/execute", response_model=ExecutiveResult)
+def executive_execute(request: ExecutiveRequest) -> ExecutiveResult:
+    """Full executive lifecycle: analyze → plan → execute → evaluate → approve."""
+    return _executive_engine.execute(request)
+
+
+@app.post("/api/executive/plan", response_model=ExecutiveResult)
+def executive_plan(request: ExecutiveRequest) -> ExecutiveResult:
+    """Plan-only (dry run): produces the ExecutionPlan without invoking brains."""
+    return _executive_engine.plan_only(request)
+
+
+@app.get("/api/executive/runs/{run_id}")
+def executive_get_run(run_id: str) -> dict:
+    result = _executive_engine.get_run(run_id)
+    if result is None:
+        raise HTTPException(status_code=404, detail={"error": "run not found", "run_id": run_id})
+    return result.model_dump(mode="json")
+
+
+@app.get("/api/executive/runs")
+def executive_recent_runs(limit: int = 20) -> dict:
+    runs = _executive_engine.recent_runs(limit=limit)
+    return {"count": len(runs), "runs": [r.model_dump(mode="json") for r in runs]}
+
+
+@app.get("/api/executive/brains")
+def executive_brains() -> dict:
+    metadata = [meta.model_dump() for meta in _executive_engine.brains.list_metadata()]
+    return {"count": len(metadata), "brains": metadata}
+
+
+@app.get("/api/executive/diagnostics")
+def executive_diagnostics() -> dict:
+    return _executive_engine.diagnostics()
+
+
+@app.get("/api/executive/logs")
+def executive_logs(limit: int = 100, request_id: str | None = None, level: str | None = None) -> dict:
+    entries = _executive_engine.logger.tail(limit=limit, request_id=request_id, level=level)
+    return {"count": len(entries), "entries": entries}
+
+
+@app.get("/api/executive/events")
+def executive_events(limit: int = 100, kind: str | None = None) -> dict:
+    events = _executive_engine.events.tail(limit=limit, kind=kind)
+    return {"count": len(events), "events": [e.model_dump(mode="json") for e in events]}
+
+
+@app.get("/api/executive/sessions")
+def executive_sessions() -> dict:
+    ids = _executive_engine.sessions.list_ids()
+    return {
+        "count": len(ids),
+        "sessions": [
+            _executive_engine.sessions.get_or_create(sid).snapshot() for sid in ids
+        ],
+    }
+
+
+@app.get("/api/executive/sessions/{session_id}/runs")
+def executive_session_runs(session_id: str, limit: int = 20) -> dict:
+    session = _executive_engine.sessions.get_or_create(session_id)
+    runs = session.recent(limit=limit)
+    return {"session_id": session_id, "count": len(runs), "runs": [r.model_dump(mode="json") for r in runs]}
+
+
+@app.post("/api/executive/runs/{run_id}/approve")
+def executive_approve_run(run_id: str, decision: dict) -> dict:
+    """Human override for a NEEDS_REVIEW run.
+    Body: { "status": "approved" | "rejected", "reason": "..." }"""
+    result = _executive_engine.get_run(run_id)
+    if result is None:
+        raise HTTPException(status_code=404, detail={"error": "run not found", "run_id": run_id})
+    status_raw = str(decision.get("status", "")).lower()
+    reason = str(decision.get("reason", "human override"))
+    try:
+        target_status = ExecutiveApprovalStatus(status_raw)
+    except ValueError:
+        raise HTTPException(status_code=400, detail={"error": "invalid status", "value": status_raw})
+    previous = result.approval
+    from executive import ApprovalDecision as _ApprovalDecision
+    result.approval = _ApprovalDecision(
+        status=target_status, approver="human",
+        reasons=list((previous.reasons if previous else [])) + [f"human override: {reason}"],
+    )
+    # Re-derive terminal status and message using the decision engine.
+    from executive.decision import DecisionEngine
+    engine = DecisionEngine()
+    quality = result.quality
+    if quality is not None:
+        result.status = engine.terminal_status(result.approval, quality, result.steps, result.errors)
+        result.final_message = engine.final_message(result.status, result.approval, quality)
+    return result.model_dump(mode="json")
 
