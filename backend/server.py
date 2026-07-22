@@ -55,6 +55,14 @@ from workflows.growth_workflow import GrowthWorkflow
 from workflows.market_analysis_workflow import MarketAnalysisWorkflow
 from workflows.recommendation_workflow import RecommendationWorkflow
 
+from ai_runtime import (
+    ChatRequest as AIRuntimeChatRequest,
+    ChatResponse as AIRuntimeChatResponse,
+    ProviderHealthSnapshot,
+    get_runtime as get_ai_runtime,
+    list_models as ai_runtime_list_models,
+)
+
 
 app = FastAPI(title="Taha Marketing Brain Core Intelligence API")
 
@@ -394,3 +402,123 @@ def ai_provider_routing_plan(capability: AICapability, preferred_provider_id: st
             preferred_provider=preferred_provider_id,
         )
     )
+
+
+# ─── AI Runtime endpoints (Marketing OS · production layer) ─────────────────
+# These endpoints expose the new AI Runtime WITHOUT changing any V1 route.
+
+_ai_runtime = get_ai_runtime()
+
+
+@app.get("/api/ai-runtime/config")
+def ai_runtime_config() -> dict:
+    """Return the live runtime settings + configured providers."""
+    return _ai_runtime.diagnostics().get("settings", {}) | {
+        "configured_providers": _ai_runtime.router.configured_providers(),
+        "total_providers": list(_ai_runtime.providers.keys()),
+    }
+
+
+@app.get("/api/ai-runtime/models")
+def ai_runtime_models(provider: str | None = None) -> dict:
+    specs = ai_runtime_list_models(provider)
+    return {
+        "count": len(specs),
+        "provider_filter": provider,
+        "models": [
+            {
+                "provider": spec.provider,
+                "model": spec.model,
+                "context_window": spec.context_window,
+                "max_output": spec.max_output,
+                "price_input_per_1m": spec.price_input_per_1m,
+                "price_output_per_1m": spec.price_output_per_1m,
+                "supports_tools": spec.supports_tools,
+                "supports_vision": spec.supports_vision,
+                "supports_json_mode": spec.supports_json_mode,
+                "supports_streaming": spec.supports_streaming,
+                "tier": spec.tier,
+            }
+            for spec in specs
+        ],
+    }
+
+
+@app.get("/api/ai-runtime/health")
+def ai_runtime_health() -> dict:
+    snapshots = _ai_runtime.provider_snapshots()
+    healthy = [s for s in snapshots if s.status == "healthy"]
+    configured = [s for s in snapshots if s.configured]
+    return {
+        "status": "healthy" if healthy else ("degraded" if configured else "offline"),
+        "providers": [s.model_dump(mode="json") for s in snapshots],
+        "healthy_count": len(healthy),
+        "configured_count": len(configured),
+    }
+
+
+@app.get("/api/ai-runtime/usage")
+def ai_runtime_usage() -> dict:
+    return {
+        "tokens": _ai_runtime.tokens.snapshot(),
+        "latency": _ai_runtime.monitor.per_provider(),
+        "cache": _ai_runtime.cache.stats(),
+    }
+
+
+@app.get("/api/ai-runtime/logs")
+def ai_runtime_logs(limit: int = 100, provider: str | None = None, status: str | None = None) -> dict:
+    entries = _ai_runtime.logs.tail(limit=limit, provider=provider, status=status)
+    return {"count": len(entries), "entries": entries}
+
+
+@app.get("/api/ai-runtime/diagnostics")
+def ai_runtime_diagnostics() -> dict:
+    return _ai_runtime.diagnostics()
+
+
+@app.get("/api/ai-runtime/prompts")
+def ai_runtime_prompts(tag: str | None = None) -> dict:
+    templates = _ai_runtime.prompt_registry.list_all(tag=tag)
+    return {
+        "count": len(templates),
+        "tag_filter": tag,
+        "templates": [
+            {
+                "name": tpl.name,
+                "description": tpl.description,
+                "variables": tpl.declared_variables(),
+                "output_format": tpl.output_format,
+                "tags": tpl.tags,
+            }
+            for tpl in templates
+        ],
+    }
+
+
+@app.post("/api/ai-runtime/chat", response_model=AIRuntimeChatResponse)
+def ai_runtime_chat(request: AIRuntimeChatRequest) -> AIRuntimeChatResponse:
+    return _ai_runtime.chat(request)
+
+
+@app.post("/api/ai-runtime/complete")
+def ai_runtime_complete(request: AIRuntimeChatRequest) -> dict:
+    """Convenience: single-shot completion, returns only content + usage."""
+    response = _ai_runtime.chat(request)
+    return {
+        "content": response.content,
+        "provider": response.provider,
+        "model": response.model,
+        "usage": response.usage.model_dump(),
+        "cost_usd": response.cost_usd,
+        "cached": response.cached,
+        "parsed_json": response.parsed_json,
+        "error": response.error,
+    }
+
+
+@app.post("/api/ai-runtime/cache/clear")
+def ai_runtime_cache_clear() -> dict:
+    _ai_runtime.cache.clear()
+    return {"cleared": True, "stats": _ai_runtime.cache.stats()}
+
