@@ -516,3 +516,31 @@ engine.register(TaskDefinition(
 - **API surface**: 10/10 — لم تُلمس.
 
 **التقييم الكلي بعد المرحلة: 9.7/10 — جاهز للإطلاق العام (Production GA)**.
+
+
+---
+
+### 2026-02 — CompanyBrain Production Execution Layer ✅
+
+Turned the pre-existing knowledge file `knowledge/brains/company-brain.md` into a **runnable domain brain** without modifying any knowledge file, mock library, or existing layer. Zero-mocks, real AI Runtime, real Brain Framework registration, real Executive mirroring.
+
+**New modules (all under `backend/company_brain/`)**
+- `loader.py` — reads `company-brain.md` + declared/default supporting docs (`company-profile.md`, `brand-voice.md`, `pricing-policy.md`, `quality-policy.md`, `company-story.md`). Missing files tolerated; path escapes rejected.
+- `index.py` — `CompanyKnowledgeIndex` splits markdown by `#/##`, numbered headers and `---`. Arabic-safe tokenisation. Keyword search with document priority boost.
+- `context.py` — `CompanyContextBuilder` blends question, topics, focus documents and action-driven fallback topics.
+- `prompts.py` — `CompanyPromptBuilder` + `SYSTEM_PROMPT_AR` encoding the operating rules from `company-brain.md` (no invention, cite `[document_key]`, quality-first).
+- `brain.py` — `CompanyBrain(BaseBrain)` — P0 priority, 6 declared capabilities, real AI Runtime call, provider errors surfaced (never invented answers).
+- `registration.py` — idempotent installer + singleton getter.
+
+**Hooks into `server.py` (additive only)**
+- `register_company_brain(_brain_manager)` on boot.
+- 7 new endpoints under `/api/company_brain/*`: `status`, `knowledge`, `knowledge/sources`, `knowledge/sections`, `search`, `ask`, `reload`.
+
+**Tests** — `tests/test_company_brain.py`, **35 tests passing**. Full regression suite: **321 passed, 2 pre-existing failures unrelated** (`test_provider_runtime.py`), 1 skipped.
+
+**Documentation** — `memory/COMPANY_BRAIN.md`.
+
+### Deferred / Backlog
+- Real domain brain #2: CustomerBrain (mirrors this exact pattern with `customer-brain.md`).
+- Pre-existing `test_provider_runtime.py` failures (unrelated tech debt).
+- `server.py` split into APIRouters (has grown past 850 lines).

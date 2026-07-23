@@ -73,6 +73,11 @@ from brain_framework import (
     CollaborationRequest as BrainCollaborationRequest,
     get_manager as get_brain_manager,
 )
+from company_brain import (
+    COMPANY_BRAIN_ID,
+    default_brain as get_company_brain,
+    register_company_brain,
+)
 
 
 app = FastAPI(title="Taha Marketing Brain Core Intelligence API")
@@ -646,6 +651,12 @@ def executive_approve_run(run_id: str, decision: dict) -> dict:
 
 _brain_manager = get_brain_manager()
 
+# Install the CompanyBrain into the framework (mirrors into Executive).
+try:
+    register_company_brain(_brain_manager)
+except Exception as _company_brain_error:  # noqa: BLE001
+    _logger.warning("company_brain registration failed: %s", _company_brain_error)
+
 
 @app.get("/api/brains")
 def brains_list() -> dict:
@@ -755,3 +766,93 @@ def brains_submit(brain_id: str, payload: dict) -> dict:
     )
     return task.model_dump(mode="json")
 
+
+
+# ─── Company Brain endpoints ───────────────────────────────────────────────
+# Turns knowledge/brains/company-brain.md + knowledge/company/* into a
+# queryable, LLM-answering brain. Read-only: never rewrites knowledge.
+
+@app.get("/api/company_brain/status")
+def company_brain_status() -> dict:
+    status = _brain_manager.get_status(COMPANY_BRAIN_ID)
+    if status is None:
+        raise HTTPException(status_code=404, detail={"error": "company_brain not registered"})
+    return status.model_dump(mode="json")
+
+
+@app.get("/api/company_brain/knowledge")
+def company_brain_knowledge() -> dict:
+    brain = get_company_brain()
+    return brain.knowledge_summary()
+
+
+@app.get("/api/company_brain/knowledge/sources")
+def company_brain_knowledge_sources() -> dict:
+    brain = get_company_brain()
+    bundle = brain.bundle
+    return {
+        "spec": {
+            "key": bundle.spec.key,
+            "filename": bundle.spec.filename,
+            "path": bundle.spec.path,
+            "size_bytes": bundle.spec.size_bytes,
+            "role": bundle.spec.role,
+        },
+        "documents": [
+            {
+                "key": d.key,
+                "filename": d.filename,
+                "path": d.path,
+                "size_bytes": d.size_bytes,
+                "role": d.role,
+            }
+            for d in bundle.documents
+        ],
+        "missing": list(bundle.missing),
+    }
+
+
+@app.get("/api/company_brain/knowledge/sections")
+def company_brain_knowledge_sections(document_key: str | None = None, limit: int = 200) -> dict:
+    brain = get_company_brain()
+    index = brain.index
+    if document_key:
+        sections = index.sections_of(document_key)
+    else:
+        sections = index.sections
+    limit = max(1, min(int(limit or 200), 1000))
+    payload = [s.to_dict() for s in sections[:limit]]
+    return {"count": len(payload), "sections": payload,
+            "documents": index.documents(), "total": len(sections)}
+
+
+@app.get("/api/company_brain/search")
+def company_brain_search(q: str, limit: int = 8, documents: str | None = None) -> dict:
+    if not q or not q.strip():
+        raise HTTPException(status_code=400, detail={"error": "query 'q' is required"})
+    brain = get_company_brain()
+    doc_keys = [d.strip() for d in documents.split(",") if d.strip()] if documents else None
+    limit = max(1, min(int(limit or 8), 50))
+    hits = brain.search(q, limit=limit, document_keys=doc_keys)
+    return {"query": q, "count": len(hits), "matches": hits}
+
+
+@app.post("/api/company_brain/ask")
+def company_brain_ask(payload: dict) -> dict:
+    action = str(payload.get("action") or "answer").strip().lower() or "answer"
+    inputs = payload.get("inputs") or {}
+    if "question" not in inputs and payload.get("question"):
+        inputs["question"] = payload.get("question")
+    if not isinstance(inputs, dict):
+        raise HTTPException(status_code=400, detail={"error": "inputs must be an object"})
+    context = payload.get("context") or {}
+    response = _brain_manager.execute(
+        COMPANY_BRAIN_ID, action=action, inputs=inputs, context=context,
+    )
+    return response.model_dump(mode="json")
+
+
+@app.post("/api/company_brain/reload")
+def company_brain_reload() -> dict:
+    brain = get_company_brain()
+    return brain.reload()
