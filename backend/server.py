@@ -68,6 +68,11 @@ from executive import (
     ExecutiveResult,
     get_engine as get_executive_engine,
 )
+from brain_framework import (
+    BrainPriorityTier,
+    CollaborationRequest as BrainCollaborationRequest,
+    get_manager as get_brain_manager,
+)
 
 
 app = FastAPI(title="Taha Marketing Brain Core Intelligence API")
@@ -633,4 +638,120 @@ def executive_approve_run(run_id: str, decision: dict) -> dict:
         result.status = engine.terminal_status(result.approval, quality, result.steps, result.errors)
         result.final_message = engine.final_message(result.status, result.approval, quality)
     return result.model_dump(mode="json")
+
+
+
+# ─── Brain Framework endpoints ─────────────────────────────────────────────
+# The Brain Framework hosts every future brain. All endpoints are additive.
+
+_brain_manager = get_brain_manager()
+
+
+@app.get("/api/brains")
+def brains_list() -> dict:
+    statuses = _brain_manager.list_status()
+    return {"count": len(statuses), "brains": [s.model_dump(mode="json") for s in statuses]}
+
+
+@app.post("/api/brains/discover")
+def brains_discover_and_load() -> dict:
+    loaded = _brain_manager.discover_and_load()
+    return {"count": len(loaded), "loaded": [b.id for b in loaded]}
+
+
+@app.get("/api/brains/queue")
+def brains_queue_snapshot(limit: int = 50) -> dict:
+    tasks = _brain_manager.queue.snapshot(limit=limit)
+    return {"pending": _brain_manager.queue.size(),
+            "tasks": [t.model_dump(mode="json") for t in tasks]}
+
+
+@app.post("/api/brains/queue/drain")
+def brains_queue_drain(max_tasks: int = 50) -> dict:
+    drained = _brain_manager.scheduler.drain(max_tasks=max_tasks)
+    return {"count": len(drained), "tasks": [t.model_dump(mode="json") for t in drained]}
+
+
+@app.post("/api/brains/collaborate")
+def brains_collaborate(request: BrainCollaborationRequest) -> dict:
+    result = _brain_manager.collaborate(request)
+    return result.model_dump(mode="json")
+
+
+@app.get("/api/brains/logs/tail")
+def brains_logs_tail(limit: int = 100, brain_id: str | None = None, level: str | None = None) -> dict:
+    entries = _brain_manager.logger.tail(limit=limit, brain_id=brain_id, level=level)
+    return {"count": len(entries), "entries": entries}
+
+
+@app.get("/api/brains/bus/tail")
+def brains_bus_tail(limit: int = 100, topic: str | None = None) -> dict:
+    messages = _brain_manager.bus.tail(limit=limit, topic=topic)
+    return {"count": len(messages), "messages": [m.model_dump(mode="json") for m in messages]}
+
+
+@app.get("/api/brains/diagnostics")
+def brains_diagnostics() -> dict:
+    return _brain_manager.diagnostics()
+
+
+@app.get("/api/brains/monitoring")
+def brains_monitoring() -> dict:
+    return _brain_manager.diagnostics().get("monitoring", {})
+
+
+@app.get("/api/brains/metrics/{brain_id}")
+def brains_metrics(brain_id: str) -> dict:
+    stats = _brain_manager.metrics.stats_of(brain_id)
+    if stats is None:
+        raise HTTPException(status_code=404, detail={"error": "no metrics for brain", "brain_id": brain_id})
+    return stats.model_dump(mode="json")
+
+
+@app.get("/api/brains/{brain_id}")
+def brains_get(brain_id: str) -> dict:
+    status = _brain_manager.get_status(brain_id)
+    if status is None:
+        raise HTTPException(status_code=404, detail={"error": "brain not found", "brain_id": brain_id})
+    return status.model_dump(mode="json")
+
+
+@app.post("/api/brains/{brain_id}/pause")
+def brains_pause(brain_id: str) -> dict:
+    if not _brain_manager.registry.has(brain_id):
+        raise HTTPException(status_code=404, detail={"error": "brain not found"})
+    state = _brain_manager.pause(brain_id)
+    return {"brain_id": brain_id, "state": state.value}
+
+
+@app.post("/api/brains/{brain_id}/resume")
+def brains_resume(brain_id: str) -> dict:
+    if not _brain_manager.registry.has(brain_id):
+        raise HTTPException(status_code=404, detail={"error": "brain not found"})
+    state = _brain_manager.resume(brain_id)
+    return {"brain_id": brain_id, "state": state.value}
+
+
+@app.post("/api/brains/{brain_id}/execute")
+def brains_execute(brain_id: str, payload: dict) -> dict:
+    action = str(payload.get("action") or "analyze")
+    inputs = payload.get("inputs") or {}
+    context = payload.get("context") or {}
+    response = _brain_manager.execute(
+        brain_id, action=action, inputs=inputs, context=context,
+    )
+    return response.model_dump(mode="json")
+
+
+@app.post("/api/brains/{brain_id}/submit")
+def brains_submit(brain_id: str, payload: dict) -> dict:
+    if not _brain_manager.registry.has(brain_id):
+        raise HTTPException(status_code=404, detail={"error": "brain not found"})
+    task = _brain_manager.submit(
+        brain_id,
+        action=str(payload.get("action") or "analyze"),
+        inputs=payload.get("inputs") or {},
+        context=payload.get("context") or {},
+    )
+    return task.model_dump(mode="json")
 
