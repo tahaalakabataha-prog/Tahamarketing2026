@@ -129,6 +129,8 @@ class CollaborationRequest(BaseModel):
     context: Dict[str, Any] = Field(default_factory=dict)
     participants: List[str] = Field(default_factory=list)   # brain ids
     strategy: str = "aggregate"                             # "aggregate" | "vote" | "first_success"
+    parallel: bool = False                                   # execute participants concurrently
+    max_workers: Optional[int] = None                        # concurrency cap when parallel=True
     correlation_id: Optional[str] = None
 
 

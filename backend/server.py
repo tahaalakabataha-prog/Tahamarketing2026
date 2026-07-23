@@ -86,6 +86,11 @@ from markdown_brain import (
     register_all_brains_from_directory as register_all_markdown_brains,
     register_brain_from_markdown,
 )
+from executive_orchestrator import (
+    ExecutiveOrchestrator,
+    OrchestrationRequest,
+    default_orchestrator,
+)
 
 
 app = FastAPI(title="Taha Marketing Brain Core Intelligence API")
@@ -967,3 +972,37 @@ def markdown_brain_ask(brain_id: str, payload: dict) -> dict:
 def markdown_brain_reload(brain_id: str) -> dict:
     return _get_markdown_brain(brain_id).reload()
 
+
+
+# ─── Executive Orchestrator endpoint ──────────────────────────────────────
+# Real multi-brain collaboration. Builds a shared orchestrator lazily so
+# it always sees the up-to-date `_brain_manager`. Additive route — no
+# existing endpoint is affected.
+
+_orchestrator_singleton: ExecutiveOrchestrator | None = None
+
+
+def _get_orchestrator() -> ExecutiveOrchestrator:
+    global _orchestrator_singleton
+    if _orchestrator_singleton is None:
+        _orchestrator_singleton = ExecutiveOrchestrator(manager=_brain_manager)
+    return _orchestrator_singleton
+
+
+@app.post("/api/executive/orchestrate")
+def executive_orchestrate(payload: dict) -> dict:
+    try:
+        request = OrchestrationRequest(**payload)
+    except Exception as exc:  # noqa: BLE001
+        raise HTTPException(status_code=400, detail={"error": str(exc)}) from exc
+    if not request.objective or not request.objective.strip():
+        raise HTTPException(status_code=400,
+                            detail={"error": "objective is required"})
+    report = _get_orchestrator().orchestrate(request)
+    return report.model_dump(mode="json")
+
+
+@app.get("/api/executive/orchestrate/dependencies")
+def executive_orchestrate_dependencies() -> dict:
+    from executive_orchestrator import DEFAULT_DEPENDENCIES
+    return {"dependencies": DEFAULT_DEPENDENCIES}

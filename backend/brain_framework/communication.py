@@ -187,32 +187,24 @@ class CollaborationEngine:
 
     def collaborate(self, request: CollaborationRequest) -> CollaborationResult:
         strategy = request.strategy or get_settings().default_collaboration_strategy
-        participants: List[ParticipantResult] = []
         brains: List[BaseBrain] = []
         for brain_id in request.participants:
             brain = self._registry.get(brain_id)
             if brain is not None:
                 brains.append(brain)
 
-        # Sequential execution — deterministic + framework-friendly.
-        for brain in brains:
-            started = time.perf_counter()
-            response = self._runtime.run(brain, action=request.action,
-                                         inputs=request.inputs, context=request.context)
-            latency = round((time.perf_counter() - started) * 1000.0, 2)
-            participants.append(ParticipantResult(
-                brain_id=brain.id, status=response.status,
-                output=response.output or {}, confidence=response.confidence,
-                latency_ms=latency, errors=list(response.errors or []),
-                reasoning=list(response.reasoning or []),
-            ))
-            if strategy == "first_success" and response.status == "completed" and not response.errors:
-                break
+        # Parallel execution is only sensible for aggregate / vote strategies —
+        # "first_success" is inherently short-circuit and stays sequential.
+        if request.parallel and strategy != "first_success":
+            participants = self._execute_parallel(brains, request)
+        else:
+            participants = self._execute_sequential(brains, request, strategy)
 
         if self._bus:
             self._bus.publish(
                 topic="brain.collaboration.completed",
-                payload={"request_id": request.request_id, "participants": len(participants)},
+                payload={"request_id": request.request_id, "participants": len(participants),
+                         "mode": "parallel" if request.parallel and strategy != "first_success" else "sequential"},
                 sender="framework", kind=MessageKind.EVENT,
                 correlation_id=request.correlation_id,
             )
@@ -239,6 +231,67 @@ class CollaborationEngine:
             conflicts=resolved.get("conflicts", []),
             reasoning=resolved.get("reasoning", []),
         )
+
+    # ── execution strategies ──
+    def _execute_sequential(
+        self, brains: List[BaseBrain], request: CollaborationRequest, strategy: str,
+    ) -> List[ParticipantResult]:
+        participants: List[ParticipantResult] = []
+        for brain in brains:
+            started = time.perf_counter()
+            response = self._runtime.run(brain, action=request.action,
+                                         inputs=request.inputs, context=request.context,
+                                         correlation_id=request.correlation_id)
+            latency = round((time.perf_counter() - started) * 1000.0, 2)
+            participants.append(ParticipantResult(
+                brain_id=brain.id, status=response.status,
+                output=response.output or {}, confidence=response.confidence,
+                latency_ms=latency, errors=list(response.errors or []),
+                reasoning=list(response.reasoning or []),
+            ))
+            if strategy == "first_success" and response.status == "completed" and not response.errors:
+                break
+        return participants
+
+    def _execute_parallel(
+        self, brains: List[BaseBrain], request: CollaborationRequest,
+    ) -> List[ParticipantResult]:
+        from concurrent.futures import ThreadPoolExecutor
+        if not brains:
+            return []
+        max_workers = request.max_workers or min(len(brains), 8)
+        max_workers = max(1, int(max_workers))
+        # Preserve participant order so callers can correlate positions.
+        results: Dict[str, ParticipantResult] = {}
+
+        def _run_one(brain: BaseBrain) -> ParticipantResult:
+            started = time.perf_counter()
+            response = self._runtime.run(brain, action=request.action,
+                                         inputs=request.inputs, context=request.context,
+                                         correlation_id=request.correlation_id)
+            latency = round((time.perf_counter() - started) * 1000.0, 2)
+            return ParticipantResult(
+                brain_id=brain.id, status=response.status,
+                output=response.output or {}, confidence=response.confidence,
+                latency_ms=latency, errors=list(response.errors or []),
+                reasoning=list(response.reasoning or []),
+            )
+
+        with ThreadPoolExecutor(max_workers=max_workers,
+                                thread_name_prefix="collab") as pool:
+            future_map = {pool.submit(_run_one, b): b for b in brains}
+            for future, brain in future_map.items():
+                try:
+                    results[brain.id] = future.result()
+                except Exception as error:  # noqa: BLE001
+                    results[brain.id] = ParticipantResult(
+                        brain_id=brain.id, status="failed", output={},
+                        confidence=0.0, latency_ms=0.0,
+                        errors=[str(error)],
+                        reasoning=[f"executor crash: {type(error).__name__}: {error}"],
+                    )
+        # Rebuild in original participant order.
+        return [results[b.id] for b in brains if b.id in results]
 
     def _vote(self, participants: List[ParticipantResult]) -> Dict[str, Any]:
         successful = [p for p in participants if p.status == "completed" and not p.errors]

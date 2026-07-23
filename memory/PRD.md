@@ -582,3 +582,44 @@ Extracted every reusable component that made `CompanyBrain` work into a generic 
 - Fix pre-existing `test_provider_runtime.py` failures (unrelated tech debt).
 - Split `server.py` (now ~980 lines) into `APIRouter` modules.
 
+
+---
+
+### 2026-02 — Executive Orchestrator (Real Multi-Brain Collaboration) ✅
+
+Turned the framework into a real multi-brain orchestrator. Given a complex objective, Executive analyses it, auto-selects the right brains, plans dependency waves (parallel where possible, sequential where required), runs each wave through the **existing** `CollaborationEngine`, unifies sources, detects conflicts and produces a **single Executive Report** with full timeline + per-brain and final confidences. Zero new brains, zero knowledge writes, zero API breaks.
+
+**New package `backend/executive_orchestrator/`**
+- `contracts.py` — `OrchestrationRequest`, `OrchestrationReport`, `TimelineEvent`, `BrainSelection`, `ExecutionWave`, `WaveResult`.
+- `selector.py` — `BrainSelector` (category preferences + keyword overlap + include/exclude + `max_brains` ceiling).
+- `dependency_planner.py` — `DependencyPlanner` + `DEFAULT_DEPENDENCIES` (topological grouping into parallel waves, cycle-safe).
+- `synthesizer.py` — `ReportSynthesizer` (unifies sources with `cited_by`, detects conflicts, real AI Runtime narrative).
+- `orchestrator.py` — `ExecutiveOrchestrator` facade. Reuses existing `TaskAnalyzer`, `RiskAnalyzer`, `CollaborationEngine`.
+
+**Framework enhancement (backward-compatible)**
+- `CollaborationRequest.parallel: bool = False` (+ `max_workers`).
+- `CollaborationEngine._execute_parallel()` — `ThreadPoolExecutor`, order-preserving, failure-isolated. Sequential path unchanged.
+
+**Server wiring (additive)**
+- `POST /api/executive/orchestrate` — run full orchestration.
+- `GET  /api/executive/orchestrate/dependencies` — default graph.
+
+**Live verification** — objective "حلّل شرائح العملاء وتموضع الشركة واقترح مقاربة محتوى":
+```
+selected = [content_brain, customer_brain, company_brain]
+waves    = wave 0 parallel [customer_brain, company_brain]
+         + wave 1 sequential [content_brain]
+final_confidence = 0.895
+timeline = [start, analysis, selection, plan_waves, wave_end, wave_end, synthesis, done]
+```
+
+**Tests** — `tests/test_executive_orchestrator.py`, **25 integration tests passing**. Full suite: **386 passed** (only pre-existing `test_provider_runtime.py` failures unchanged). Backwards-compat regression on `/api/brains/collaborate` covered.
+
+**Documentation** — `memory/EXECUTIVE_ORCHESTRATOR.md`.
+
+### Deferred / Backlog
+- Persist orchestration reports for replay/audit (in-memory only today).
+- Streaming timeline via SSE (poll-only today).
+- Fix `test_provider_runtime.py` tech debt.
+- Split `server.py` (now ~1010 lines) into `APIRouter`s.
+
