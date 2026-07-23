@@ -78,6 +78,14 @@ from company_brain import (
     default_brain as get_company_brain,
     register_company_brain,
 )
+from markdown_brain import (
+    KNOWN_BRAINS,
+    MarkdownDrivenBrain,
+    default_registered_brains as get_markdown_driven_brains,
+    is_registered as is_markdown_brain_registered,
+    register_all_brains_from_directory as register_all_markdown_brains,
+    register_brain_from_markdown,
+)
 
 
 app = FastAPI(title="Taha Marketing Brain Core Intelligence API")
@@ -657,6 +665,19 @@ try:
 except Exception as _company_brain_error:  # noqa: BLE001
     _logger.warning("company_brain registration failed: %s", _company_brain_error)
 
+# Bulk-register every markdown-driven brain that ships in knowledge/brains/*.md.
+# CompanyBrain is deliberately skipped here — it remains registered by its
+# own package to preserve backwards-compatible metadata.
+try:
+    _md_brains = register_all_markdown_brains(
+        manager=_brain_manager, skip={"company-brain.md", COMPANY_BRAIN_ID},
+    )
+    if _md_brains:
+        _logger.info("markdown-driven brains registered: %s",
+                     [b.id for b in _md_brains])
+except Exception as _md_brain_error:  # noqa: BLE001
+    _logger.warning("markdown_brain bulk registration failed: %s", _md_brain_error)
+
 
 @app.get("/api/brains")
 def brains_list() -> dict:
@@ -856,3 +877,93 @@ def company_brain_ask(payload: dict) -> dict:
 def company_brain_reload() -> dict:
     brain = get_company_brain()
     return brain.reload()
+
+# ─── Markdown-Driven Brain endpoints (generic, one URL per brain) ─────────
+# These endpoints work for every brain registered via
+# `register_brain_from_markdown()` (customer_brain, market_brain, etc.).
+# They live under `/api/markdown_brains/*` so they never collide with
+# the framework-wide `/api/brains/*` endpoints or CompanyBrain's
+# domain-specific `/api/company_brain/*` endpoints.
+
+def _get_markdown_brain(brain_id: str) -> MarkdownDrivenBrain:
+    brain = _brain_manager.registry.get(brain_id)
+    if brain is None or not isinstance(brain, MarkdownDrivenBrain):
+        raise HTTPException(
+            status_code=404,
+            detail={"error": "markdown brain not found", "brain_id": brain_id},
+        )
+    return brain
+
+
+@app.get("/api/markdown_brains")
+def markdown_brains_list() -> dict:
+    brains = get_markdown_driven_brains()
+    return {
+        "count": len(brains),
+        "catalog": [
+            {"brain_id": e.brain_id, "spec_filename": e.spec_filename,
+             "name": e.name, "priority": e.priority.value}
+            for e in KNOWN_BRAINS
+        ],
+        "brains": [
+            {"brain_id": b.id, "name": b.metadata.name,
+             "priority": b.spec.priority.value,
+             "sections_indexed": b.index.size(),
+             "supporting_docs": [d.key for d in b.bundle.documents],
+             "missing": list(b.bundle.missing)}
+            for b in brains
+        ],
+    }
+
+
+@app.get("/api/markdown_brains/{brain_id}/knowledge")
+def markdown_brain_knowledge(brain_id: str) -> dict:
+    return _get_markdown_brain(brain_id).knowledge_summary()
+
+
+@app.get("/api/markdown_brains/{brain_id}/knowledge/sections")
+def markdown_brain_sections(
+    brain_id: str, document_key: str | None = None, limit: int = 200,
+) -> dict:
+    brain = _get_markdown_brain(brain_id)
+    index = brain.index
+    sections = index.sections_of(document_key) if document_key else index.sections
+    limit = max(1, min(int(limit or 200), 1000))
+    payload = [s.to_dict() for s in sections[:limit]]
+    return {"count": len(payload), "sections": payload,
+            "documents": index.documents(), "total": len(sections)}
+
+
+@app.get("/api/markdown_brains/{brain_id}/search")
+def markdown_brain_search(
+    brain_id: str, q: str, limit: int = 8, documents: str | None = None,
+) -> dict:
+    if not q or not q.strip():
+        raise HTTPException(status_code=400, detail={"error": "query 'q' is required"})
+    brain = _get_markdown_brain(brain_id)
+    doc_keys = [d.strip() for d in documents.split(",") if d.strip()] if documents else None
+    limit = max(1, min(int(limit or 8), 50))
+    hits = brain.search(q, limit=limit, document_keys=doc_keys)
+    return {"brain_id": brain_id, "query": q, "count": len(hits), "matches": hits}
+
+
+@app.post("/api/markdown_brains/{brain_id}/ask")
+def markdown_brain_ask(brain_id: str, payload: dict) -> dict:
+    _get_markdown_brain(brain_id)  # validate existence
+    action = str(payload.get("action") or "answer").strip().lower() or "answer"
+    inputs = payload.get("inputs") or {}
+    if not isinstance(inputs, dict):
+        raise HTTPException(status_code=400, detail={"error": "inputs must be an object"})
+    if "question" not in inputs and payload.get("question"):
+        inputs["question"] = payload.get("question")
+    context = payload.get("context") or {}
+    response = _brain_manager.execute(
+        brain_id, action=action, inputs=inputs, context=context,
+    )
+    return response.model_dump(mode="json")
+
+
+@app.post("/api/markdown_brains/{brain_id}/reload")
+def markdown_brain_reload(brain_id: str) -> dict:
+    return _get_markdown_brain(brain_id).reload()
+

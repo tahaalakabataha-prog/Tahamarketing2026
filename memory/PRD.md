@@ -544,3 +544,41 @@ Turned the pre-existing knowledge file `knowledge/brains/company-brain.md` into 
 - Real domain brain #2: CustomerBrain (mirrors this exact pattern with `customer-brain.md`).
 - Pre-existing `test_provider_runtime.py` failures (unrelated tech debt).
 - `server.py` split into APIRouters (has grown past 850 lines).
+
+---
+
+### 2026-02 — Markdown-Driven Brain Framework + Bulk Brain Registration ✅
+
+Extracted every reusable component that made `CompanyBrain` work into a generic **Markdown-Driven Brain Framework**. Adding a new domain brain is now a **one-liner**. Six additional domain brains (Customer, Market, Content, Sales, Production, Executive) are registered automatically on boot from their existing `knowledge/brains/*.md` spec files — with zero code duplication and zero modifications to the existing `CompanyBrain` package.
+
+**New package `backend/markdown_brain/`**
+- `config.py` — `BrainConfig` declarative descriptor + default system-prompt template.
+- `loader.py` — `MarkdownKnowledgeLoader` supports full `knowledge/…/foo.md` paths, bare filenames, path-escape rejection, header-window discovery, tolerated missing files.
+- `index.py` — `MarkdownKnowledgeIndex` with Arabic-safe tokenisation and configurable per-document `priority_boost`.
+- `context.py` — `MarkdownContextBuilder` blending question / topics / focus / action-driven fallback.
+- `prompts.py` — `MarkdownPromptBuilder` with default template + per-brain override.
+- `brain.py` — `MarkdownDrivenBrain(BaseBrain)`. Real AI Runtime call, provider errors surfaced as `status="failed"`, deterministic `search` short-circuit.
+- `catalog.py` — `KNOWN_BRAINS` curated catalogue (6 entries: customer, market, content, sales, production, executive).
+- `registry.py` — `register_brain_from_markdown()`, `register_all_brains_from_directory()`, `unregister_brain()`.
+
+**Server wiring (additive only)**
+- On boot: `register_all_brains_from_directory(skip={"company-brain.md"})` — CompanyBrain remains owned by its own package.
+- 6 new endpoints under `/api/markdown_brains/*` (list, knowledge, sections, search, ask, reload). Existing `/api/brains/*` and `/api/company_brain/*` untouched.
+
+**Coexistence proof**
+- `CompanyBrain` (package `company_brain`) is **not modified**. Verified by `TestCoexistenceWithCompanyBrain` (asserts CompanyBrain is *not* an instance of `MarkdownDrivenBrain`).
+- All 35 CompanyBrain tests still pass.
+
+**Boot-time state (after this change)**
+- 8 brains ready: `company_brain (P0)`, `executive_brain (P0)`, `customer_brain / market_brain / content_brain / sales_brain / production_brain (P1)`, `framework_null_brain (P3)`.
+- Each markdown-driven brain auto-loads its declared supporting documents (e.g. `sales_brain` picks up `master-system-prompt`, `company-profile`, `services-catalog`, `customer-brain`, `market-brain` — 236 sections indexed).
+
+**Tests** — `tests/test_markdown_brain.py`, **40 tests passing**. Full suite: **361 passed** (2 pre-existing failures unrelated).
+
+**Documentation** — `memory/MARKDOWN_BRAIN.md`.
+
+### Deferred / Backlog
+- Strategy Brain, Creative Brain, Analytics Brain, Learning Brain — add via one-line `register_brain_from_markdown(...)` when their spec files ship.
+- Fix pre-existing `test_provider_runtime.py` failures (unrelated tech debt).
+- Split `server.py` (now ~980 lines) into `APIRouter` modules.
+
