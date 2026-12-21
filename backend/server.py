@@ -3,7 +3,8 @@ import logging
 import os
 
 from dotenv import load_dotenv
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Request
+from fastapi.responses import JSONResponse
 
 from ai.ai_gateway import AIGateway
 from ai.ai_request import AIRequest
@@ -95,6 +96,24 @@ from executive_orchestrator import (
 
 app = FastAPI(title="Taha Marketing Brain Core Intelligence API")
 
+from security_auth import bootstrap_admin, current_user, login as auth_login, create_user, list_users, set_user_active
+
+@app.on_event("startup")
+def _initialize_authentication() -> None:
+    bootstrap_admin()
+
+@app.middleware("http")
+async def _require_team_auth(request: Request, call_next):
+    path = request.url.path
+    if path in {"/api/health", "/api/auth/login"} or not path.startswith("/api/"):
+        return await call_next(request)
+    user = current_user(request)
+    request.state.user = user
+    if path.startswith("/api/users") and user["role"] != "admin":
+        return JSONResponse(status_code=403, content={"detail": "هذه العملية للمدير فقط"})
+    return await call_next(request)
+
+
 # Load environment (MONGO_URL, DB_NAME) BEFORE any component that needs them.
 load_dotenv(Path(__file__).resolve().parent / ".env")
 
@@ -159,6 +178,35 @@ def _provider_http_exception(error: ValueError) -> HTTPException:
     status_code = 404 if "not found" in message.lower() else 400
     return HTTPException(status_code=status_code, detail=message)
 
+
+@app.post("/api/auth/login")
+def auth_login_endpoint(payload: dict) -> dict:
+    email, password = payload.get("email"), payload.get("password")
+    if not isinstance(email, str) or not isinstance(password, str):
+        raise HTTPException(status_code=400, detail="البريد وكلمة المرور مطلوبان")
+    return auth_login(email, password)
+
+@app.get("/api/auth/me")
+def auth_me(request: Request) -> dict:
+    return request.state.user
+
+@app.get("/api/users")
+def users_list() -> list[dict]:
+    return list_users()
+
+@app.post("/api/users")
+def users_create(payload: dict) -> dict:
+    for key in ("email", "name", "password"):
+        if not isinstance(payload.get(key), str) or not payload[key].strip():
+            raise HTTPException(status_code=400, detail=f"{key} مطلوب")
+    return create_user(payload["email"], payload["name"], payload["password"], payload.get("role", "marketer"))
+
+@app.patch("/api/users/{user_id}/active")
+def users_set_active(user_id: int, payload: dict, request: Request) -> dict:
+    if user_id == request.state.user["id"] and payload.get("active") is False:
+        raise HTTPException(status_code=400, detail="لا يمكنك تعطيل حسابك الحالي")
+    set_user_active(user_id, bool(payload.get("active")))
+    return {"updated": True}
 
 @app.get("/api/health")
 def health() -> dict:
@@ -336,12 +384,12 @@ def execute_growth(payload: GrowthRequest) -> GrowthExecuteResponse:
     return growth_workflow.run(payload)
 
 
-@app.get("/api/ai/providers", response_model=list[ProviderRecord])
+@app.get("/api/ai/providers", response_model=list[ProviderRecord], response_model_exclude={"api_key"})
 def list_ai_providers() -> list[ProviderRecord]:
     return provider_manager.list_providers()
 
 
-@app.post("/api/ai/providers", response_model=ProviderRecord)
+@app.post("/api/ai/providers", response_model=ProviderRecord, response_model_exclude={"api_key"})
 def add_ai_provider(payload: ProviderUpsertRequest) -> ProviderRecord:
     try:
         return provider_manager.add_provider(payload)
