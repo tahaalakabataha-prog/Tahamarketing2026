@@ -158,7 +158,7 @@ def _load_settings() -> RuntimeSettings:
         cache_enabled=_env_bool("AI_RUNTIME_CACHE_ENABLED", True),
         cache_ttl_seconds=_env_int("AI_RUNTIME_CACHE_TTL", 900),
         cache_max_entries=_env_int("AI_RUNTIME_CACHE_MAX_ENTRIES", 512),
-        logging_enabled=_env_bool("AI_RUNTIME_LOGGING_ENABLED", True),
+        logging_enabled=_env_bool("AI_RUNTIME_LOGGING_ENABLED", False),
         log_max_entries=_env_int("AI_RUNTIME_LOG_MAX_ENTRIES", 1_000),
         monitoring_window_seconds=_env_int("AI_RUNTIME_MONITORING_WINDOW", 3_600),
         daily_cost_budget_usd=_env_float("AI_RUNTIME_DAILY_BUDGET_USD", 25.0),
