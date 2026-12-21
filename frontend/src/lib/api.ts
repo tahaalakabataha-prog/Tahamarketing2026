@@ -23,6 +23,7 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
     method: options.method ?? 'GET',
     headers: {
       'Content-Type': 'application/json',
+      ...(sessionStorage.getItem('taha_access_token') ? { Authorization: `Bearer ${sessionStorage.getItem('taha_access_token')}` } : {}),
     },
     body: options.body ? JSON.stringify(options.body) : undefined,
   })
