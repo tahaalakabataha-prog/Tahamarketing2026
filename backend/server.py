@@ -96,7 +96,7 @@ from executive_orchestrator import (
 
 app = FastAPI(title="Taha Marketing Brain Core Intelligence API")
 
-from security_auth import bootstrap_admin, current_user, login as auth_login, create_user, list_users, set_user_active
+from security_auth import bootstrap_admin, current_user, login as auth_login, create_user, list_users, set_user_active, revoke_session
 
 @app.on_event("startup")
 def _initialize_authentication() -> None:
@@ -185,6 +185,11 @@ def auth_login_endpoint(payload: dict) -> dict:
     if not isinstance(email, str) or not isinstance(password, str):
         raise HTTPException(status_code=400, detail="البريد وكلمة المرور مطلوبان")
     return auth_login(email, password)
+
+@app.post("/api/auth/logout")
+def auth_logout_endpoint(request: Request) -> dict:
+    revoke_session(request)
+    return {"logged_out": True}
 
 @app.get("/api/auth/me")
 def auth_me(request: Request) -> dict:
