@@ -18,6 +18,7 @@ def _connect():
       name TEXT NOT NULL, password_hash TEXT NOT NULL,
       role TEXT NOT NULL CHECK(role IN ('admin','marketer')),
       active INTEGER NOT NULL DEFAULT 1, created_at INTEGER NOT NULL)""")
+    db.execute("CREATE TABLE IF NOT EXISTS sessions (jti TEXT PRIMARY KEY, user_id INTEGER NOT NULL, expires_at INTEGER NOT NULL, revoked INTEGER NOT NULL DEFAULT 0)")
     return db
 
 def _b64(data: bytes) -> str:
@@ -60,7 +61,10 @@ def login(email: str, password: str) -> dict[str, Any]:
     if not row or not _verify_password(password, row["password_hash"]):
         raise HTTPException(status_code=401, detail="البريد الإلكتروني أو كلمة المرور غير صحيحة")
     now = int(time.time())
-    payload = {"sub": row["id"], "role": row["role"], "iat": now, "exp": now + 28800, "jti": secrets.token_urlsafe(12)}
+    jti = secrets.token_urlsafe(24)
+    payload = {"sub": row["id"], "role": row["role"], "iat": now, "exp": now + 28800, "jti": jti}
+    with _connect() as db:
+        db.execute("INSERT INTO sessions(jti,user_id,expires_at,revoked) VALUES(?,?,?,0)", (jti, row["id"], now + 28800))
     body = _b64(json.dumps(payload, separators=(",", ":")).encode())
     sig = _b64(hmac.new(_secret(), body.encode(), hashlib.sha256).digest())
     return {"access_token": body + "." + sig, "token_type": "bearer", "expires_in": 28800,
@@ -77,7 +81,8 @@ def current_user(request: Request) -> dict[str, Any]:
         if int(payload["exp"]) < int(time.time()): raise ValueError("expired")
         with _connect() as db:
             row = db.execute("SELECT id,email,name,role,active FROM users WHERE id=?", (int(payload["sub"]),)).fetchone()
-        if not row or not row["active"] or row["role"] != payload["role"]: raise ValueError("inactive")
+            session = db.execute("SELECT 1 FROM sessions WHERE jti=? AND user_id=? AND revoked=0 AND expires_at>=?", (payload["jti"], int(payload["sub"]), int(time.time()))).fetchone()
+        if not row or not row["active"] or row["role"] != payload["role"] or not session: raise ValueError("inactive")
         return dict(row)
     except Exception as exc:
         raise HTTPException(status_code=401, detail="جلسة الدخول غير صالحة أو منتهية") from exc
@@ -102,3 +107,13 @@ def set_user_active(user_id: int, active: bool) -> None:
     with _connect() as db:
         cur = db.execute("UPDATE users SET active=? WHERE id=?", (1 if active else 0, user_id))
         if not cur.rowcount: raise HTTPException(status_code=404, detail="المستخدم غير موجود")
+
+
+def revoke_session(request: Request) -> None:
+    header = request.headers.get("authorization", "")
+    if not header.lower().startswith("bearer "): return
+    try:
+        body = header[7:].strip().split(".", 1)[0]
+        payload = json.loads(base64.urlsafe_b64decode(body + "==="))
+        with _connect() as db: db.execute("UPDATE sessions SET revoked=1 WHERE jti=?", (payload.get("jti"),))
+    except Exception: return
