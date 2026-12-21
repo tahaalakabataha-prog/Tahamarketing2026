@@ -14,7 +14,7 @@ from typing import Any, Deque, Dict, List, Optional
 
 
 class AILogs:
-    def __init__(self, *, max_entries: int = 1_000, enabled: bool = True):
+    def __init__(self, *, max_entries: int = 1_000, enabled: bool = False):
         self._buffer: Deque[Dict[str, Any]] = deque(maxlen=max(1, int(max_entries)))
         self._enabled = bool(enabled)
         self._lock = threading.Lock()
@@ -62,7 +62,7 @@ class AILogs:
             "error": error,
             "correlation_id": correlation_id,
             "conversation_id": conversation_id,
-            "prompt_preview": (prompt_preview or "")[:280] if prompt_preview else None,
+            "prompt_preview": None,  # Never retain user prompt content in runtime logs.
         }
         with self._lock:
             if self._enabled:
