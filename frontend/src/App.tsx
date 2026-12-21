@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from 'react'
+import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
 import { AppShell } from './components/layout/AppShell'
 import { PlatformProvider } from './context/platform-context'
@@ -16,7 +16,7 @@ import ProvidersPage from './pages/ProvidersPage'
 import SettingsPage from './pages/SettingsPage'
 import { api } from './lib/api'
 
-function AuthGate({ children }: { children: React.ReactNode }) {
+function AuthGate({ children }: { children: ReactNode }) {
   const [ready, setReady] = useState(false)
   const [authenticated, setAuthenticated] = useState(false)
   const [email, setEmail] = useState('')
