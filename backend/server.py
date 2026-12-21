@@ -397,7 +397,7 @@ def add_ai_provider(payload: ProviderUpsertRequest) -> ProviderRecord:
         raise _provider_http_exception(error) from error
 
 
-@app.put("/api/ai/providers/{provider_id}", response_model=ProviderRecord)
+@app.put("/api/ai/providers/{provider_id}", response_model=ProviderRecord, response_model_exclude={"api_key"})
 def update_ai_provider(provider_id: str, payload: ProviderUpsertRequest) -> ProviderRecord:
     try:
         return provider_manager.update_provider(provider_id, payload)
@@ -414,7 +414,7 @@ def delete_ai_provider(provider_id: str) -> dict:
         raise _provider_http_exception(error) from error
 
 
-@app.post("/api/ai/providers/{provider_id}/enable", response_model=ProviderRecord)
+@app.post("/api/ai/providers/{provider_id}/enable", response_model=ProviderRecord, response_model_exclude={"api_key"})
 def enable_ai_provider(provider_id: str) -> ProviderRecord:
     try:
         return provider_manager.enable_provider(provider_id)
@@ -422,7 +422,7 @@ def enable_ai_provider(provider_id: str) -> ProviderRecord:
         raise _provider_http_exception(error) from error
 
 
-@app.post("/api/ai/providers/{provider_id}/disable", response_model=ProviderRecord)
+@app.post("/api/ai/providers/{provider_id}/disable", response_model=ProviderRecord, response_model_exclude={"api_key"})
 def disable_ai_provider(provider_id: str) -> ProviderRecord:
     try:
         return provider_manager.disable_provider(provider_id)
@@ -430,7 +430,7 @@ def disable_ai_provider(provider_id: str) -> ProviderRecord:
         raise _provider_http_exception(error) from error
 
 
-@app.post("/api/ai/providers/{provider_id}/priority", response_model=ProviderRecord)
+@app.post("/api/ai/providers/{provider_id}/priority", response_model=ProviderRecord, response_model_exclude={"api_key"})
 def change_ai_provider_priority(provider_id: str, payload: ProviderPriorityUpdateRequest) -> ProviderRecord:
     try:
         return provider_manager.change_priority(provider_id, payload.priority)
@@ -438,7 +438,7 @@ def change_ai_provider_priority(provider_id: str, payload: ProviderPriorityUpdat
         raise _provider_http_exception(error) from error
 
 
-@app.post("/api/ai/providers/{provider_id}/default", response_model=ProviderRecord)
+@app.post("/api/ai/providers/{provider_id}/default", response_model=ProviderRecord, response_model_exclude={"api_key"})
 def set_default_ai_provider(provider_id: str) -> ProviderRecord:
     try:
         return provider_manager.set_default_provider(provider_id)
