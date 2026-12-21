@@ -46,7 +46,17 @@ function AuthGate({ children }: { children: ReactNode }) {
       <button className="w-full rounded-lg bg-fuchsia-700 hover:bg-fuchsia-600 p-3 font-semibold">دخول</button>
     </form>
   </main>
-  return <>{children}</>
+  return <div className="min-h-screen">
+    <button type="button" onClick={async () => {
+      try { await api.post('/auth/logout', {}) } finally {
+        sessionStorage.removeItem('taha_access_token')
+        setAuthenticated(false)
+      }
+    }} className="fixed top-3 left-3 z-[100] rounded-lg border border-slate-300 bg-white/90 px-3 py-2 text-sm text-slate-800 shadow">
+      تسجيل الخروج
+    </button>
+    {children}
+  </div>
 }
 
 export default function App() {
