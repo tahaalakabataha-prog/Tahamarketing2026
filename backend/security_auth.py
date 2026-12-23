@@ -4,6 +4,7 @@ import base64, hashlib, hmac, json, os, secrets, sqlite3, time
 from pathlib import Path
 from typing import Any
 from fastapi import HTTPException, Request
+from fastapi.responses import JSONResponse
 
 def _database_path() -> Path:
     """Resolve the database path at connection time so backend/.env is honored."""
@@ -122,3 +123,17 @@ def revoke_session(request: Request) -> None:
         payload = json.loads(base64.urlsafe_b64decode(body + "==="))
         with _connect() as db: db.execute("UPDATE sessions SET revoked=1 WHERE jti=?", (payload.get("jti"),))
     except Exception: return
+
+async def require_team_auth(request: Request, call_next):
+    """Authenticate protected API requests and return errors as HTTP responses."""
+    path = request.url.path
+    if path in {"/api/health", "/api/auth/login"} or not path.startswith("/api/"):
+        return await call_next(request)
+    try:
+        user = current_user(request)
+    except HTTPException as exc:
+        return JSONResponse(status_code=exc.status_code, content={"detail": exc.detail}, headers=exc.headers)
+    request.state.user = user
+    if path.startswith("/api/users") and user["role"] != "admin":
+        return JSONResponse(status_code=403, content={"detail": "هذه العملية للمدير فقط"})
+    return await call_next(request)
