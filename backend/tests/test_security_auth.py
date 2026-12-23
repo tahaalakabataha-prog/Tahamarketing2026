@@ -108,3 +108,25 @@ def test_http_middleware_returns_401_403_and_allows_admin(monkeypatch, tmp_path)
         assert client.post("/api/logout", headers=marketer_headers).status_code == 200
         assert client.get("/api/private", headers=marketer_headers).status_code == 401
         assert client.get("/api/private", headers=admin_headers).status_code == 200
+
+
+def test_first_admin_is_one_time_and_accepts_internal_username(monkeypatch, tmp_path):
+    from fastapi import HTTPException
+    import pytest
+    monkeypatch.setenv("AUTH_SECRET", "test-secret-that-is-long-enough-for-unit-tests")
+    monkeypatch.setenv("AUTH_DB_PATH", str(tmp_path / "first-admin.sqlite3"))
+    monkeypatch.setenv("FIRST_ADMIN_SETUP_CODE", "test-only-setup-code-long-enough")
+    import security_auth
+    auth = importlib.reload(security_auth)
+    assert auth.first_admin_status()["setup_required"]
+    with pytest.raises(HTTPException) as exc:
+        auth.setup_first_admin("taha", "123456", "wrong")
+    assert exc.value.status_code == 403
+    assert auth.first_admin_status()["setup_required"]
+    result = auth.setup_first_admin("taha", "123456", "test-only-setup-code-long-enough")
+    assert result["user"]["role"] == "admin"
+    assert auth.login("taha", "123456")["user"]["role"] == "admin"
+    assert not auth.first_admin_status()["setup_required"]
+    with pytest.raises(HTTPException) as exc:
+        auth.setup_first_admin("other", "123456", "test-only-setup-code-long-enough")
+    assert exc.value.status_code == 409
