@@ -44,3 +44,19 @@ def test_wrong_password_is_rejected(monkeypatch, tmp_path):
         assert False, "wrong password must be rejected"
     except HTTPException as exc:
         assert exc.status_code == 401
+
+def test_auth_db_path_is_resolved_after_module_import(monkeypatch, tmp_path):
+    monkeypatch.setenv("AUTH_SECRET", "test-secret-that-is-long-enough-for-unit-tests")
+    initial_path = tmp_path / "initial.sqlite3"
+    configured_path = tmp_path / "configured" / "auth.sqlite3"
+    monkeypatch.setenv("AUTH_DB_PATH", str(initial_path))
+
+    import security_auth
+    auth = importlib.reload(security_auth)
+
+    # Simulate backend/.env being loaded after security_auth was imported.
+    monkeypatch.setenv("AUTH_DB_PATH", str(configured_path))
+    auth.create_user("path@example.test", "Path Test", "a-very-long-test-password")
+
+    assert configured_path.exists()
+    assert not initial_path.exists()
