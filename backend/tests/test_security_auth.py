@@ -60,3 +60,51 @@ def test_auth_db_path_is_resolved_after_module_import(monkeypatch, tmp_path):
 
     assert configured_path.exists()
     assert not initial_path.exists()
+
+def test_http_middleware_returns_401_403_and_allows_admin(monkeypatch, tmp_path):
+    from fastapi import FastAPI, Request
+    from fastapi.testclient import TestClient
+    import security_auth
+
+    monkeypatch.setenv("AUTH_SECRET", "test-secret-that-is-long-enough-for-unit-tests")
+    monkeypatch.setenv("AUTH_DB_PATH", str(tmp_path / "http-auth.sqlite3"))
+    auth = importlib.reload(security_auth)
+    app = FastAPI()
+    app.middleware("http")(auth.require_team_auth)
+
+    @app.get("/api/health")
+    def health():
+        return {"ok": True}
+
+    @app.get("/api/private")
+    def private(request: Request):
+        return {"email": request.state.user["email"]}
+
+    @app.get("/api/users")
+    def users():
+        return {"ok": True}
+
+    @app.post("/api/logout")
+    def logout(request: Request):
+        auth.revoke_session(request)
+        return {"ok": True}
+
+    auth.create_user("admin@example.test", "Admin", "a-very-long-test-password", "admin")
+    auth.create_user("marketer@example.test", "Marketer", "a-very-long-test-password", "marketer")
+    admin = auth.login("admin@example.test", "a-very-long-test-password")["access_token"]
+    marketer = auth.login("marketer@example.test", "a-very-long-test-password")["access_token"]
+
+    with TestClient(app) as client:
+        assert client.get("/api/health").status_code == 200
+        missing = client.get("/api/private")
+        assert missing.status_code == 401
+        assert "detail" in missing.json()
+        assert client.get("/api/private", headers={"Authorization": "Bearer invalid"}).status_code == 401
+        marketer_headers = {"Authorization": f"Bearer {marketer}"}
+        admin_headers = {"Authorization": f"Bearer {admin}"}
+        assert client.get("/api/private", headers=marketer_headers).status_code == 200
+        assert client.get("/api/users", headers=marketer_headers).status_code == 403
+        assert client.get("/api/users", headers=admin_headers).status_code == 200
+        assert client.post("/api/logout", headers=marketer_headers).status_code == 200
+        assert client.get("/api/private", headers=marketer_headers).status_code == 401
+        assert client.get("/api/private", headers=admin_headers).status_code == 200
