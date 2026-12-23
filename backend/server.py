@@ -96,7 +96,7 @@ from executive_orchestrator import (
 
 app = FastAPI(title="Taha Marketing Brain Core Intelligence API")
 
-from security_auth import bootstrap_admin, require_team_auth, login as auth_login, create_user, list_users, set_user_active, revoke_session
+from security_auth import bootstrap_admin, require_team_auth, first_admin_status, setup_first_admin, login as auth_login, create_user, list_users, set_user_active, revoke_session
 
 @app.on_event("startup")
 def _initialize_authentication() -> None:
@@ -170,9 +170,20 @@ def _provider_http_exception(error: ValueError) -> HTTPException:
     return HTTPException(status_code=status_code, detail=message)
 
 
+@app.get("/api/auth/setup/status")
+def auth_setup_status() -> dict:
+    return first_admin_status()
+
+@app.post("/api/auth/setup")
+def auth_setup(payload: dict) -> dict:
+    username, password, code = payload.get("username"), payload.get("password"), payload.get("code")
+    if not all(isinstance(v, str) for v in (username, password, code)):
+        raise HTTPException(status_code=400, detail="اسم المستخدم وكلمة المرور ورمز الإعداد مطلوبة")
+    return setup_first_admin(username, password, code)
+
 @app.post("/api/auth/login")
 def auth_login_endpoint(payload: dict) -> dict:
-    email, password = payload.get("email"), payload.get("password")
+    email, password = payload.get("username", payload.get("email")), payload.get("password")
     if not isinstance(email, str) or not isinstance(password, str):
         raise HTTPException(status_code=400, detail="البريد وكلمة المرور مطلوبان")
     return auth_login(email, password)
