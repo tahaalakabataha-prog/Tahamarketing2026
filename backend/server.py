@@ -96,29 +96,13 @@ from executive_orchestrator import (
 
 app = FastAPI(title="Taha Marketing Brain Core Intelligence API")
 
-from security_auth import bootstrap_admin, current_user, login as auth_login, create_user, list_users, set_user_active, revoke_session
+from security_auth import bootstrap_admin, require_team_auth, login as auth_login, create_user, list_users, set_user_active, revoke_session
 
 @app.on_event("startup")
 def _initialize_authentication() -> None:
     bootstrap_admin()
 
-@app.middleware("http")
-async def _require_team_auth(request: Request, call_next):
-    path = request.url.path
-    if path in {"/api/health", "/api/auth/login"} or not path.startswith("/api/"):
-        return await call_next(request)
-    try:
-        user = current_user(request)
-    except HTTPException as exc:
-        return JSONResponse(
-            status_code=exc.status_code,
-            content={"detail": exc.detail},
-            headers=exc.headers,
-        )
-    request.state.user = user
-    if path.startswith("/api/users") and user["role"] != "admin":
-        return JSONResponse(status_code=403, content={"detail": "هذه العملية للمدير فقط"})
-    return await call_next(request)
+app.middleware("http")(require_team_auth)
 
 
 # Load environment (MONGO_URL, DB_NAME) BEFORE any component that needs them.
