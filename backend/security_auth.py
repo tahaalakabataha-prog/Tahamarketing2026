@@ -5,12 +5,17 @@ from pathlib import Path
 from typing import Any
 from fastapi import HTTPException, Request
 
-_DB = Path(os.getenv("AUTH_DB_PATH", str(Path(__file__).resolve().parent / "data" / "auth.sqlite3")))
+def _database_path() -> Path:
+    """Resolve the database path at connection time so backend/.env is honored."""
+    return Path(os.getenv("AUTH_DB_PATH", str(Path(__file__).resolve().parent / "data" / "auth.sqlite3")))
+
+
 _ITERATIONS = 310_000
 
 def _connect():
-    _DB.parent.mkdir(parents=True, exist_ok=True)
-    db = sqlite3.connect(_DB, timeout=10)
+    db_path = _database_path()
+    db_path.parent.mkdir(parents=True, exist_ok=True)
+    db = sqlite3.connect(db_path, timeout=10)
     db.row_factory = sqlite3.Row
     db.execute("PRAGMA journal_mode=WAL")
     db.execute("""CREATE TABLE IF NOT EXISTS users (
