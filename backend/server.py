@@ -5,6 +5,7 @@ import os
 from dotenv import load_dotenv
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import JSONResponse
+from fastapi.middleware.cors import CORSMiddleware
 
 from ai.ai_gateway import AIGateway
 from ai.ai_request import AIRequest
@@ -103,6 +104,15 @@ def _initialize_authentication() -> None:
     bootstrap_admin()
 
 app.middleware("http")(require_team_auth)
+# CORS must wrap authentication so browser preflight and auth errors carry CORS headers.
+_cors_origins = [origin.strip() for origin in os.getenv("CORS_ORIGINS", "").split(",") if origin.strip()]
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=_cors_origins,
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
 
 
 # Load environment (MONGO_URL, DB_NAME) BEFORE any component that needs them.
