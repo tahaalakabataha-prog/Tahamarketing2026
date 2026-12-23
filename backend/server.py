@@ -107,7 +107,14 @@ async def _require_team_auth(request: Request, call_next):
     path = request.url.path
     if path in {"/api/health", "/api/auth/login"} or not path.startswith("/api/"):
         return await call_next(request)
-    user = current_user(request)
+    try:
+        user = current_user(request)
+    except HTTPException as exc:
+        return JSONResponse(
+            status_code=exc.status_code,
+            content={"detail": exc.detail},
+            headers=exc.headers,
+        )
     request.state.user = user
     if path.startswith("/api/users") and user["role"] != "admin":
         return JSONResponse(status_code=403, content={"detail": "هذه العملية للمدير فقط"})
