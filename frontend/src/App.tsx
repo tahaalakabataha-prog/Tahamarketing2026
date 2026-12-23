@@ -22,11 +22,13 @@ function AuthGate({ children }: { children: ReactNode }) {
   const [authenticated, setAuthenticated] = useState(false)
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
+  const [setup, setSetup] = useState(false)
+  const [setupCode, setSetupCode] = useState('')
   const [error, setError] = useState('')
   const [submitting, setSubmitting] = useState(false)
   useEffect(() => {
     const token = sessionStorage.getItem('taha_access_token')
-    if (!token) { setReady(true); return }
+    if (!token) { api.get<{setup_required: boolean}>('/auth/setup/status').then(r => setSetup(r.setup_required)).catch(() => setError('تعذر الاتصال بالخادم')).finally(() => setReady(true)); return }
     api.get('/auth/me').then(() => setAuthenticated(true)).catch(() => sessionStorage.removeItem('taha_access_token')).finally(() => setReady(true))
   }, [])
   async function submit(event: FormEvent) {
@@ -34,7 +36,7 @@ function AuthGate({ children }: { children: ReactNode }) {
     setError('')
     setSubmitting(true)
     try {
-      const result = await api.post<{ access_token: string }>('/auth/login', { email, password })
+      const result = await api.post<{ access_token: string }>(setup ? '/auth/setup' : '/auth/login', { username: email, password, ...(setup ? {code: setupCode} : {}) })
       sessionStorage.setItem('taha_access_token', result.access_token)
       setAuthenticated(true)
     } catch (err) { setError(err instanceof Error ? err.message : 'تعذر تسجيل الدخول') }
@@ -43,11 +45,12 @@ function AuthGate({ children }: { children: ReactNode }) {
   if (!ready) return <div className="min-h-screen grid place-items-center" dir="rtl">جارٍ التحقق من الجلسة...</div>
   if (!authenticated) return <main dir="rtl" className="auth-screen">
     <form onSubmit={submit} className="auth-card">
-      <div className="auth-header"><span className="auth-mark" aria-hidden="true">TA</span><h1>طه Marketing Brain</h1><p>تسجيل الدخول إلى مساحة العمل</p></div>
-      <label className="auth-field"><span>البريد الإلكتروني</span><input required type="email" autoComplete="username" value={email} onChange={e => setEmail(e.target.value)}  /></label>
-      <label className="auth-field"><span>كلمة المرور</span><input required type="password" autoComplete="current-password" value={password} onChange={e => setPassword(e.target.value)}  /></label>
+      <div className="auth-header"><span className="auth-mark" aria-hidden="true">TA</span><h1>طه Marketing Brain</h1><p>{setup ? 'إنشاء حساب المدير الأول' : 'تسجيل الدخول إلى مساحة العمل'}</p></div>
+      <label className="auth-field"><span>اسم المستخدم / البريد الداخلي</span><input required type="text" autoComplete="username" value={email} onChange={e => setEmail(e.target.value)}  /></label>
+      <label className="auth-field"><span>كلمة المرور</span><input required type="password" minLength={6} autoComplete={setup ? "new-password" : "current-password"} value={password} onChange={e => setPassword(e.target.value)}  /></label>
+      {setup && <label className="auth-field"><span>رمز الإعداد لمرة واحدة</span><input required type="password" value={setupCode} onChange={e => setSetupCode(e.target.value)} /></label>}
       {error && <p role="alert" className="auth-error">{error}</p>}
-      <button className="auth-submit" type="submit" disabled={submitting}>{submitting ? "جارٍ تسجيل الدخول..." : "دخول"}</button>
+      <button className="auth-submit" type="submit" disabled={submitting}>{submitting ? "جارٍ تسجيل الدخول..." : setup ? "إنشاء حساب المدير والدخول" : "دخول"}</button>
     </form>
   </main>
   return <div className="min-h-screen">
