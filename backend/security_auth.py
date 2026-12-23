@@ -50,10 +50,35 @@ def _verify_password(password: str, encoded: str) -> bool:
         return hmac.compare_digest(actual, expected)
     except (ValueError, TypeError): return False
 
+def first_admin_status() -> dict[str, bool]:
+    with _connect() as db:
+        return {"setup_required": not bool(db.execute("SELECT 1 FROM users LIMIT 1").fetchone())}
+
+def setup_first_admin(username: str, password: str, code: str) -> dict[str, Any]:
+    _secret()
+    expected = os.getenv("FIRST_ADMIN_SETUP_CODE", "")
+    if len(expected) < 20:
+        raise HTTPException(status_code=503, detail="إعداد المدير غير مفعّل على السيرفر")
+    if not hmac.compare_digest(expected, code):
+        raise HTTPException(status_code=403, detail="رمز الإعداد غير صالح")
+    if not 6 <= len(password) <= 1024:
+        raise HTTPException(status_code=400, detail="كلمة المرور يجب أن تكون 6 أحرف على الأقل")
+    username = username.strip().lower()
+    if not username or len(username) > 254 or any(c.isspace() for c in username):
+        raise HTTPException(status_code=400, detail="اسم المستخدم غير صالح")
+    digest = _hash_password(password)
+    with _connect() as db:
+        db.execute("BEGIN IMMEDIATE")
+        if db.execute("SELECT 1 FROM users LIMIT 1").fetchone():
+            raise HTTPException(status_code=409, detail="تم إعداد المدير بالفعل")
+        db.execute("INSERT INTO users(email,name,password_hash,role,active,created_at) VALUES(?,?,?,?,1,?)",
+                   (username, "مدير النظام", digest, "admin", int(time.time())))
+    return login(username, password)
+
 def bootstrap_admin() -> None:
     email, password = os.getenv("BOOTSTRAP_ADMIN_EMAIL", "").strip().lower(), os.getenv("BOOTSTRAP_ADMIN_PASSWORD", "")
     if not email and not password: return
-    if not email or len(password) < 14:
+    if not email or len(password) < 6:
         raise RuntimeError("Set BOOTSTRAP_ADMIN_EMAIL and BOOTSTRAP_ADMIN_PASSWORD (14+ chars)")
     with _connect() as db:
         if not db.execute("SELECT 1 FROM users WHERE role='admin' LIMIT 1").fetchone():
@@ -95,7 +120,7 @@ def current_user(request: Request) -> dict[str, Any]:
 
 def create_user(email: str, name: str, password: str, role: str = "marketer") -> dict[str, Any]:
     if role not in ("admin", "marketer") or len(password) < 14:
-        raise HTTPException(status_code=400, detail="الدور غير صالح أو كلمة المرور أقصر من 14 حرفاً")
+        raise HTTPException(status_code=400, detail="الدور غير صالح أو كلمة المرور أقصر من 6 أحرف")
     try:
         with _connect() as db:
             cur = db.execute("INSERT INTO users(email,name,password_hash,role,active,created_at) VALUES(?,?,?,?,1,?)",
@@ -127,7 +152,7 @@ def revoke_session(request: Request) -> None:
 async def require_team_auth(request: Request, call_next):
     """Authenticate protected API requests and return errors as HTTP responses."""
     path = request.url.path
-    if path in {"/api/health", "/api/auth/login"} or not path.startswith("/api/"):
+    if path in {"/api/health", "/api/auth/login", "/api/auth/setup", "/api/auth/setup/status"} or not path.startswith("/api/"):
         return await call_next(request)
     try:
         user = current_user(request)
