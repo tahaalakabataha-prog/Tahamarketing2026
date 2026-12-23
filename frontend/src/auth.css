@@ -1,0 +1,8 @@
+/* Scoped login styles: the project uses its own CSS, not Tailwind utilities. */
+.auth-screen{min-height:100vh;min-height:100dvh;display:grid;place-items:center;padding:24px 16px;background:radial-gradient(ellipse at top,#30205b 0%,#100b23 55%,#090716 100%);color:#fff;overflow-x:hidden}
+.auth-card{width:100%;max-width:420px;min-width:0;padding:28px;display:flex;flex-direction:column;gap:18px;border:1px solid #ffffff20;border-radius:24px;background:#17102e;box-shadow:0 24px 70px #0006}
+.auth-header{text-align:center}.auth-mark{display:grid;place-items:center;width:54px;height:54px;margin:0 auto 14px;border-radius:16px;background:linear-gradient(135deg,#8b5cf6,#c026d3);color:#fff;font-size:22px;font-weight:700}
+.auth-header h1{margin:0;color:#fff;font-size:clamp(23px,6vw,30px);line-height:1.35;overflow-wrap:anywhere}.auth-header p{margin:8px 0 0;color:#c8c1d9;font-size:15px}
+.auth-field{display:flex;flex-direction:column;gap:7px;color:#f3edf9;font-size:15px;font-weight:600}.auth-field input{display:block;width:100%;min-width:0;min-height:50px;padding:12px 14px;border:1px solid #ffffff30;border-radius:10px;background:#251a43;color:#fff;direction:ltr;text-align:left;font-size:16px}.auth-field input:focus{outline:2px solid #d946ef;outline-offset:2px}
+.auth-submit{display:block;width:100%;min-height:50px;border:0;border-radius:10px;background:linear-gradient(90deg,#7c3aed,#b91c9c);color:#fff;font-size:16px;font-weight:700;cursor:pointer}.auth-submit:disabled{opacity:.6;cursor:wait}.auth-error{margin:0;color:#fda4af;font-size:14px}
+@media(max-width:380px){.auth-card{padding:22px 18px;border-radius:20px}}
