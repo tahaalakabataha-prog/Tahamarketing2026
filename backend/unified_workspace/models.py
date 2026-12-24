@@ -13,6 +13,7 @@ class UnifiedWorkspaceRequest(BaseModel):
 
 
 class UnifiedWorkspaceResponse(BaseModel):
+    marketing_draft: dict = Field(default_factory=dict)
     request_text: str
     normalized_request: dict
     pipeline: dict
