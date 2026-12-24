@@ -3,6 +3,7 @@ from typing import Any, Dict, List
 from orchestrator.orchestrator import MarketingOrchestrator
 from task_engine import TaskEngine, default_task_registry
 from task_engine.planner import TaskPlanner
+from unified_workspace.marketing_draft import build_marketing_draft
 from unified_workspace.models import UnifiedWorkspaceRequest, UnifiedWorkspaceResponse
 
 
@@ -33,6 +34,7 @@ class UnifiedRequestPipeline:
         growth_plan = self._build_growth_plan(service_results)
         next_steps = self._build_next_steps(service_results)
         response = UnifiedWorkspaceResponse(
+            marketing_draft=build_marketing_draft(payload.request_text, payload.customer_description),
             request_text=payload.request_text,
             normalized_request=normalized_payload,
             pipeline={
