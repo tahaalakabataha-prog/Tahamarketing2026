@@ -167,7 +167,7 @@ export default function AIWorkspacePage() {
       </div>
 
       {lastResult?.marketing_draft ? (
-        <Card title="مسودة الإعلان الجاهزة" subtitle="مسودة أولية للمراجعة، وليست نتيجة بحث سوقي">
+        <Card title="مسودة الإعلان الجاهزة" subtitle="مسودة أولية للمراجعة، وليست نتيجة بحث سوقي" testId="workspace-marketing-draft-card">
           <div className="metric-list">
             <div><span>العميل المستهدف</span><strong>{lastResult.marketing_draft.audience}</strong></div>
             <div><span>عنوان الإعلان</span><strong>{lastResult.marketing_draft.title}</strong></div>
