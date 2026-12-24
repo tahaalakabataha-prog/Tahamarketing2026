@@ -11,7 +11,8 @@ function normalizeApiBase(rawBase?: string) {
   return `${trimmed}/api`
 }
 
-const API_BASE = normalizeApiBase(import.meta.env.REACT_APP_BACKEND_URL)
+// Vite exposes VITE_* variables; retain the old name as a compatibility fallback.
+const API_BASE = normalizeApiBase(import.meta.env.VITE_BACKEND_URL || import.meta.env.REACT_APP_BACKEND_URL || 'https://taha-marketing-brain-api-test.onrender.com')
 
 type RequestOptions = {
   method?: 'GET' | 'POST' | 'PUT' | 'DELETE'
