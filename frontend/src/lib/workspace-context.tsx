@@ -21,6 +21,7 @@ export type ExecutionStatus =
   | 'failed'
 
 export type WorkspaceResult = {
+  marketing_draft?: { product: string; audience: string; title: string; slogan: string; details: string; channel: string; design: string; next_step: string; notice: string }
   request_text: string
   normalized_request: Record<string, unknown>
   pipeline: {
@@ -77,9 +78,9 @@ export type WorkspaceFormDraft = {
 }
 
 const DEFAULT_FORM: WorkspaceFormDraft = {
-  objective: 'نريد توصية تشغيلية موحدة لإطلاق عرض موجه لقطاع المطاعم',
-  sector: 'المطاعم والكافيهات',
-  customer_description: 'مطعم جديد يريد هوية واضحة وتغليف ولوحات وقوائم لزيادة المبيعات',
+  objective: '',
+  sector: '',
+  customer_description: '',
 }
 
 const FORM_KEY = 'tmb-workspace-form'
