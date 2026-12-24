@@ -80,11 +80,11 @@ export default function AIWorkspacePage() {
         request_text: form.objective,
         customer_description: form.customer_description,
         sector: form.sector,
-        business_size: 'متوسط',
-        needs: ['هوية بصرية', 'تغليف', 'لوحات', 'قوائم طعام'],
-        business_context: 'نستهدف افتتاح مشروع جديد وبناء ظهور قوي',
-        current_offer: 'باقة مطاعم متكاملة',
-        constraints: ['ميزانية محدودة', 'منافسة سعرية'],
+        business_size: '',
+        needs: [],
+        business_context: 'طه العقبة للطباعة والتصاميم في تعز، الحوبان. خدمات الطباعة والنقش بالليزر وUV والهدايا الدعائية. نركز على الشركات والمؤسسات وطلبات الكميات، إلى جانب الأفراد.',
+        current_offer: '',
+        constraints: [],
       })
       workspace.setLastResult(response)
       const avgConfidence = Math.round(
@@ -141,8 +141,8 @@ export default function AIWorkspacePage() {
       />
 
       <div className="content-grid content-grid--two" data-testid="ai-workspace-grid">
-        <Card title="ابدأ مهمة جديدة" subtitle="أدخل أقل قدر من المعلومات ثم شغّل المسار الموحد" testId="ai-workspace-form-card">
-          <SectionHeader eyebrow="الخطوة 1" title="ما الطلب الذي تريد تشغيله الآن؟" description="اكتب الطلب مرة واحدة، وسيقوم المسار الموحّد بتحليله واختيار القدرات والعملية المناسبة تلقائيًا." testId="workspace-form-header" />
+        <Card title="ابدأ مهمة جديدة" subtitle="اكتب المنتج أو الخدمة والهدف التسويقي، ثم شغّل التحليل" testId="ai-workspace-form-card">
+          <SectionHeader eyebrow="الخطوة 1" title="ما المنتج أو الخدمة التي تريد تسويقها؟" description="اكتب الطلب مرة واحدة، وسيقوم المسار الموحّد بتحليله واختيار القدرات والعملية المناسبة تلقائيًا." testId="workspace-form-header" />
           <div className="form-grid">
             <FieldGroup label="الهدف" testId="workspace-objective-field">
               <TextArea value={form.objective} onChange={(event) => updateForm({ objective: event.target.value })} rows={4} testId="workspace-objective-input" />
