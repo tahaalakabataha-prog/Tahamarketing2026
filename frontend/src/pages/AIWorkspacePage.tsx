@@ -75,6 +75,7 @@ export default function AIWorkspacePage() {
 
   const handleRun = async () => {
     try {
+      if (!form.objective.trim()) { toast.error('اكتب اسم المنتج أو الخدمة أولاً'); return }
       workspace.markRunStart()
       const response = await api.post<WorkspaceResult>('/workspace/unified-execute', {
         request_text: form.objective,
@@ -165,6 +166,20 @@ export default function AIWorkspacePage() {
         </div>
       </div>
 
+      {lastResult?.marketing_draft ? (
+        <Card title="مسودة الإعلان الجاهزة" subtitle="مسودة أولية للمراجعة، وليست نتيجة بحث سوقي">
+          <div className="metric-list">
+            <div><span>العميل المستهدف</span><strong>{lastResult.marketing_draft.audience}</strong></div>
+            <div><span>عنوان الإعلان</span><strong>{lastResult.marketing_draft.title}</strong></div>
+            <div><span>الشعار</span><strong>{lastResult.marketing_draft.slogan}</strong></div>
+            <div><span>نص الإعلان</span><strong>{lastResult.marketing_draft.details}</strong></div>
+            <div><span>قناة التسويق</span><strong>{lastResult.marketing_draft.channel}</strong></div>
+            <div><span>فكرة التصميم</span><strong>{lastResult.marketing_draft.design}</strong></div>
+            <div><span>الخطوة التالية</span><strong>{lastResult.marketing_draft.next_step}</strong></div>
+          </div>
+          <p>{lastResult.marketing_draft.notice}</p>
+        </Card>
+      ) : null}
       <SmartSuggestions items={smartSuggestions} />
 
       <div className="content-grid content-grid--two">
