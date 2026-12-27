@@ -31,3 +31,12 @@ def test_explicit_audience_overrides_default():
     draft = build_marketing_draft("قلم", "الأفراد")
     assert draft["audience"] == "الأفراد"
     assert "بلمستك" in draft["title"]
+
+
+def test_campaign_has_three_angles_and_requires_review():
+    draft = build_marketing_draft("قلم معدني")
+    assert len(draft["ideas"]) == 3
+    assert len({idea["name"] for idea in draft["ideas"]}) == 3
+    assert set(draft["copy_by_channel"]) == {"whatsapp", "facebook"}
+    assert draft["review"]["status"] == "draft"
+    assert draft["review"]["checklist"]
