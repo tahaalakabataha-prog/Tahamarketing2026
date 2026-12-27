@@ -77,9 +77,21 @@ class UnifiedRequestPipeline:
         return response
 
     def _marketing_profile(self, product: str) -> dict | None:
+        """Select the most specific active product profile; never match substrings."""
         import json
+        import re
+        import unicodedata
+
         if not self.knowledge_service:
             return None
+
+        def normalize(value: str) -> str:
+            value = unicodedata.normalize("NFKC", value).casefold()
+            value = value.translate(str.maketrans({"أ": "ا", "إ": "ا", "آ": "ا", "ى": "ي", "ة": "ه"}))
+            return " ".join(re.findall(r"[^\W_]+", value, flags=re.UNICODE))
+
+        normalized_product = normalize(product)
+        matches = []
         for item in self.knowledge_service.list_items().items:
             if item.category != "marketing-product" or item.status != "active":
                 continue
@@ -87,8 +99,10 @@ class UnifiedRequestPipeline:
                 data = json.loads(item.body)
             except (ValueError, TypeError):
                 continue
-            terms = data.get("terms", []) if isinstance(data, dict) else []
-            if not isinstance(terms, list) or not any(isinstance(t, str) and t.strip() and t.strip() in product for t in terms):
+            if not isinstance(data, dict):
+                continue
+            terms = data.get("terms", [])
+            if not isinstance(terms, list):
                 continue
             keys = ("category", "audience", "angle", "visual", "check")
             if not all(isinstance(data.get(k), str) and data[k].strip() for k in keys):
@@ -96,8 +110,16 @@ class UnifiedRequestPipeline:
             channels = data.get("channels")
             if not isinstance(channels, list) or not channels or not all(isinstance(c, str) and c.strip() for c in channels):
                 continue
-            return {k: data[k] for k in (*keys, "channels")}
-        return None
+            for term in terms:
+                if not isinstance(term, str):
+                    continue
+                normalized_term = normalize(term)
+                if normalized_term and re.search(r"(?<!\\w)" + re.escape(normalized_term) + r"(?!\\w)", normalized_product):
+                    matches.append((len(normalized_term), item.path if hasattr(item, "path") else "", {k: data[k] for k in (*keys, "channels")}))
+        if not matches:
+            return None
+        matches.sort(key=lambda entry: (-entry[0], entry[1]))
+        return matches[0][2]
 
     def _normalize_payload(self, payload: UnifiedWorkspaceRequest) -> Dict[str, Any]:
         request_text = payload.request_text.strip()
