@@ -73,8 +73,11 @@ class KnowledgeManagementService:
         current = self.get_item(item_id)
         target_path = self._normalize_path(payload.path, payload.category)
         if target_path != current.path:
-            self.repository.delete(current.path)
+            if target_path != current.path and target_path in self.repository.list_paths():
+            raise ValueError("Knowledge path already exists")
         self.repository.write_text(target_path, self._serialize_markdown(payload))
+        if target_path != current.path:
+            self.repository.delete(current.path)
         self._refresh_dependencies()
         return self._item_by_path(target_path)
 
@@ -186,6 +189,8 @@ class KnowledgeManagementService:
     def _normalize_path(self, path: str, category: str) -> str:
         clean = path.strip().replace("\\", "/")
         if clean.startswith("knowledge/"):
+            if ".." in Path(clean).parts or Path(clean).is_absolute() or not clean.endswith(".md"):
+                raise ValueError("Invalid knowledge path")
             return clean
         basename = clean if clean.endswith(".md") else f"{clean}.md"
         category_slug = self._slug(category or "knowledge")
