@@ -79,6 +79,26 @@ export default function KnowledgePage() {
     setForm({ path: '', title: '', category: 'company', body: '', tags: '', status: 'active' })
   }
 
+  const startProductProfile = () => {
+    setSelectedItem(null)
+    setForm({
+      path: '',
+      title: '',
+      category: 'marketing-product',
+      status: 'active',
+      tags: 'منتج, تسويق',
+      body: JSON.stringify({
+        terms: ['اسم المنتج'],
+        category: 'تصنيف المنتج',
+        audience: 'الشركات والمؤسسات',
+        angle: 'الميزة التسويقية المؤكدة',
+        visual: 'وصف صورة المنتج الحقيقية',
+        check: 'المواصفات والكمية والسعر',
+        channels: ['واتساب الأعمال', 'فيسبوك'],
+      }, null, 2),
+    })
+  }
+
   const startEdit = (item: KnowledgeItem) => {
     setSelectedItem(item)
     setForm({
@@ -181,7 +201,7 @@ export default function KnowledgePage() {
           testId="knowledge-editor-card"
           action={<Button variant="secondary" onClick={startCreate} data-testid="knowledge-new-item-button">عنصر جديد</Button>}
         >
-          <div className="form-grid">
+          <div className="button-row"><Button variant="secondary" onClick={startProductProfile}>قالب معرفة منتج تسويقي</Button></div>\n          <p className="page-description">اختر القالب لتحديد اسم المنتج والجمهور والميزة المؤكدة. استخدم المسار بصيغة knowledge/marketing-product/product-name.md.</p>\n          <div className="form-grid">
             <FieldGroup label="المسار" testId="knowledge-path-field">
               <TextInput value={form.path} onChange={(event) => setForm({ ...form, path: event.target.value })} testId="knowledge-path-input" />
             </FieldGroup>
