@@ -170,11 +170,13 @@ export default function AIWorkspacePage() {
         <Card title="مسودة الإعلان الجاهزة" subtitle="مسودة أولية للمراجعة، وليست نتيجة بحث سوقي" testId="workspace-marketing-draft-card">
           <div className="metric-list">
             <div><span>العميل المستهدف</span><strong>{lastResult.marketing_draft.audience}</strong></div>
+            <div><span>المنتج</span><strong>{lastResult.marketing_draft.product}</strong></div>
             <div><span>عنوان الإعلان</span><strong>{lastResult.marketing_draft.title}</strong></div>
             <div><span>الشعار</span><strong>{lastResult.marketing_draft.slogan}</strong></div>
             <div><span>نص الإعلان</span><strong>{lastResult.marketing_draft.details}</strong></div>
             <div><span>قناة التسويق</span><strong>{lastResult.marketing_draft.channel}</strong></div>
             <div><span>فكرة التصميم</span><strong>{lastResult.marketing_draft.design}</strong></div>
+            <div><span>رسالة المبيعات</span><strong>{lastResult.marketing_draft.sales_message}</strong></div>
             <div><span>الخطوة التالية</span><strong>{lastResult.marketing_draft.next_step}</strong></div>
           </div>
           <p>{lastResult.marketing_draft.notice}</p>
