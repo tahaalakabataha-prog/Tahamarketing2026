@@ -114,7 +114,7 @@ class UnifiedRequestPipeline:
                 if not isinstance(term, str):
                     continue
                 normalized_term = normalize(term)
-                if normalized_term and re.search(r"(?<!\\w)" + re.escape(normalized_term) + r"(?!\\w)", normalized_product):
+                if normalized_term and re.search(r"(?<!\w)" + re.escape(normalized_term) + r"(?!\w)", normalized_product):
                     matches.append((len(normalized_term), item.path if hasattr(item, "path") else "", {k: data[k] for k in (*keys, "channels")}))
         if not matches:
             return None
