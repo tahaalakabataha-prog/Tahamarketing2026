@@ -40,3 +40,34 @@ def test_campaign_has_three_angles_and_requires_review():
     assert set(draft["copy_by_channel"]) == {"whatsapp", "facebook"}
     assert draft["review"]["status"] == "draft"
     assert draft["review"]["checklist"]
+
+
+def test_editable_knowledge_changes_draft():
+    profile = {"category": "منتج خاص", "audience": "المؤسسات", "angle": "زاوية معتمدة",
+               "visual": "صورة معتمدة", "check": "تأكيد التفاصيل", "channels": ["واتساب"]}
+    draft = build_marketing_draft("قلم معدني", knowledge_profile=profile)
+    assert draft["category"] == "منتج خاص"
+    assert draft["angle"] == "زاوية معتمدة"
+    assert draft["ideas"][0]["idea"] == "زاوية معتمدة"
+
+
+def test_overlay_survives_new_repository_instance(tmp_path):
+    from knowledge_management.repository import SQLiteOverlayKnowledgeRepository
+    root = tmp_path / "app"
+    (root / "knowledge").mkdir(parents=True)
+    db = tmp_path / "persistent" / "data.sqlite"
+    first = SQLiteOverlayKnowledgeRepository(root, db)
+    path = "knowledge/marketing-product/pen.md"
+    first.write_text(path, "approved knowledge")
+    second = SQLiteOverlayKnowledgeRepository(root, db)
+    assert second.read_text(path) == "approved knowledge"
+    assert path in second.list_paths()
+    second.delete(path)
+    assert path not in SQLiteOverlayKnowledgeRepository(root, db).list_paths()
+
+
+def test_overlay_rejects_traversal(tmp_path):
+    from knowledge_management.repository import SQLiteOverlayKnowledgeRepository
+    repo = SQLiteOverlayKnowledgeRepository(tmp_path, tmp_path / "db.sqlite")
+    with pytest.raises(ValueError):
+        repo.write_text("knowledge/../../outside.md", "unsafe")
