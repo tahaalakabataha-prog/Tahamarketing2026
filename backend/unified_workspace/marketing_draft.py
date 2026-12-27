@@ -1,5 +1,13 @@
 from unified_workspace.shop_knowledge import SHOP, classify_product
 
+def build_campaign_ideas(product: str, audience: str, profile: dict) -> list:
+    """Distinct strategic angles, without claiming market validation."""
+    return [
+        {"name": "الهوية", "headline": f"{product} يعكس هويتك", "idea": profile["angle"], "cta": "اطلب تصورًا للتخصيص"},
+        {"name": "الاحتياج", "headline": f"اختر {product} حسب احتياجك", "idea": f"ناقش الخيارات المناسبة لـ {audience} قبل اعتماد الكمية.", "cta": "اسأل عن الخيارات"},
+        {"name": "التجربة", "headline": f"شاهد تصور {product}", "idea": profile["visual"], "cta": "اطلب نموذجًا بصريًا"},
+    ]
+
 def build_marketing_draft(product: str, audience: str = "") -> dict:
     product = " ".join(product.split()).strip()
     if not product:
@@ -14,6 +22,9 @@ def build_marketing_draft(product: str, audience: str = "") -> dict:
     channels = profile["channels"] if not b2b else ["واتساب الأعمال", "التواصل المباشر مع مسؤولي المشتريات"]
     return {
         "product": product, "audience": audience, "category": profile["category"],
+        "ideas": build_campaign_ideas(product, audience, profile),
+        "copy_by_channel": {"whatsapp": details, "facebook": f"{title} — {details}"},
+        "review": {"checklist": ["تأكيد الخامة والمواصفات", "تأكيد السعر والكمية", "مراجعة صورة المنتج والنص", "موافقة المسؤول قبل النشر"], "status": "draft"},
         "title": title, "slogan": slogan, "details": details,
         "angle": profile["angle"], "channel": "، ".join(channels),
         "design": f'{profile["visual"]}، عنوان مختصر، ودعوة للتواصل. استخدم البنفسجي والفوشيا والأبيض مع الحفاظ على صورة المنتج الحقيقية.',
