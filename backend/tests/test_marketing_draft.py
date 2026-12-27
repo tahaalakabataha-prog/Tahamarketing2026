@@ -11,3 +11,23 @@ def test_draft_uses_product_and_no_invented_price():
 def test_empty_product_rejected():
     with pytest.raises(ValueError):
         build_marketing_draft("   ")
+
+
+def test_individual_product_uses_personal_angle():
+    draft = build_marketing_draft("محفظة")
+    assert draft["audience"] == "الأفراد والمناسبات"
+    assert "بلمستك" in draft["title"]
+    assert draft["category"] == "محافظ وهدايا شخصية"
+
+def test_business_product_and_unknown_are_not_forced():
+    pen = build_marketing_draft("قلم معدني")
+    assert pen["audience"] == "الشركات والمؤسسات"
+    assert "علامتك" in pen["title"]
+    unknown = build_marketing_draft("منتج جديد")
+    assert unknown["audience"] == "يحدد حسب طبيعة المنتج والطلب"
+    assert "سعر" not in unknown["details"]
+
+def test_explicit_audience_overrides_default():
+    draft = build_marketing_draft("قلم", "الأفراد")
+    assert draft["audience"] == "الأفراد"
+    assert "بلمستك" in draft["title"]
