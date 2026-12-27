@@ -21,7 +21,7 @@ export type ExecutionStatus =
   | 'failed'
 
 export type WorkspaceResult = {
-  marketing_draft?: { product: string; audience: string; sales_message: string; title: string; slogan: string; details: string; channel: string; design: string; next_step: string; notice: string }
+  marketing_draft?: { product: string; audience: string; sales_message: string; ideas?: Array<{name:string; headline:string; idea:string; cta:string}>; review?: {checklist:string[]; status:string}; copy_by_channel?: Record<string,string>; title: string; slogan: string; details: string; channel: string; design: string; next_step: string; notice: string }
   request_text: string
   normalized_request: Record<string, unknown>
   pipeline: {
