@@ -179,6 +179,10 @@ export default function AIWorkspacePage() {
             <div><span>رسالة المبيعات</span><strong>{lastResult.marketing_draft.sales_message}</strong></div>
             <div><span>الخطوة التالية</span><strong>{lastResult.marketing_draft.next_step}</strong></div>
           </div>
+          <h3>أفكار الحملة الثلاث</h3>
+          {lastResult.marketing_draft.ideas?.map(idea => <div key={idea.name}><strong>{idea.name}: {idea.headline}</strong><p>{idea.idea} — {idea.cta}</p></div>)}
+          <h3>مراجعة قبل النشر</h3>
+          {lastResult.marketing_draft.review?.checklist.map(item => <p key={item}>• {item}</p>)}
           <p>{lastResult.marketing_draft.notice}</p>
         </Card>
       ) : null}
