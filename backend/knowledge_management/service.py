@@ -72,8 +72,7 @@ class KnowledgeManagementService:
     def update_item(self, item_id: str, payload: KnowledgeUpsertRequest) -> KnowledgeItem:
         current = self.get_item(item_id)
         target_path = self._normalize_path(payload.path, payload.category)
-        if target_path != current.path:
-            if target_path != current.path and target_path in self.repository.list_paths():
+        if target_path != current.path and target_path in self.repository.list_paths():
             raise ValueError("Knowledge path already exists")
         self.repository.write_text(target_path, self._serialize_markdown(payload))
         if target_path != current.path:
