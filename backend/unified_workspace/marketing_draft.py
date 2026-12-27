@@ -8,11 +8,11 @@ def build_campaign_ideas(product: str, audience: str, profile: dict) -> list:
         {"name": "التجربة", "headline": f"شاهد تصور {product}", "idea": profile["visual"], "cta": "اطلب نموذجًا بصريًا"},
     ]
 
-def build_marketing_draft(product: str, audience: str = "") -> dict:
+def build_marketing_draft(product: str, audience: str = "", knowledge_profile: dict | None = None) -> dict:
     product = " ".join(product.split()).strip()
     if not product:
         raise ValueError("Product is required")
-    profile = classify_product(product)
+    profile = knowledge_profile or classify_product(product)
     audience = " ".join(audience.split()).strip() or profile["audience"]
     b2b = any(word in audience for word in ("شركات", "الشركات", "مؤسسات", "المؤسسات"))
     title = f"{product} يحمل اسم علامتك" if b2b else f"{product} بلمستك الخاصة"
@@ -31,5 +31,5 @@ def build_marketing_draft(product: str, audience: str = "") -> dict:
         "next_step": f'تحقق من: {profile["check"]}، ثم جهز نموذجًا وعرضًا مناسبًا.',
         "sales_message": f"مرحبًا، نقدم خيارات تخصيص لـ {product}. ما الكمية والتفاصيل التي تحتاجونها؟",
         "business": SHOP["name"], "location": SHOP["location"],
-        "notice": "مسودة مبنية على معرفة أولية بالمحل؛ لا تتضمن سعرًا أو خصمًا أو مواصفات غير مؤكدة، وليست بحثًا سوقيًا حيًا."
+        "notice": ("مسودة مبنية على معرفة منتج معتمدة داخل النظام؛ راجعها قبل النشر." if knowledge_profile else "مسودة مبنية على معرفة أولية بالمحل؛ لا تتضمن سعرًا أو خصمًا أو مواصفات غير مؤكدة، وليست بحثًا سوقيًا حيًا.")
     }
