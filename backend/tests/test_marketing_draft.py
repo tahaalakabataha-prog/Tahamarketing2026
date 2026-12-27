@@ -86,3 +86,19 @@ def test_pipeline_reads_only_active_structured_knowledge():
     pipeline = UnifiedRequestPipeline(SimpleNamespace(), knowledge_service=service)
     assert pipeline._marketing_profile("قلم معدني")["category"] == "معرفة مخصصة"
     assert pipeline._marketing_profile("محفظة") is None
+
+
+def test_product_knowledge_prefers_specific_normalized_terms():
+    import json
+    from types import SimpleNamespace
+    from unified_workspace.pipeline import UnifiedRequestPipeline
+    def item(path, term, category):
+        return SimpleNamespace(path=path, category="marketing-product", status="active",
+            body=json.dumps({"terms":[term], "category":category, "audience":"الشركات",
+                             "angle":"ميزة", "visual":"صورة", "check":"تأكيد", "channels":["واتساب"]}))
+    service=SimpleNamespace(list_items=lambda: SimpleNamespace(items=[
+        item("b","قلم","عام"), item("a","قلم معدني","خاص")]))
+    pipeline=UnifiedRequestPipeline(SimpleNamespace(), knowledge_service=service)
+    assert pipeline._marketing_profile("قلم معدني فاخر")["category"] == "خاص"
+    assert pipeline._marketing_profile("أقلام معدنية") is None
+    assert pipeline._marketing_profile("مقلم") is None
