@@ -37,7 +37,7 @@ from knowledge_management.models import (
     KnowledgeUpsertRequest,
 )
 from knowledge_management.service import KnowledgeManagementService
-from knowledge_management.repository import SQLiteOverlayKnowledgeRepository
+from knowledge_management.repository import SQLiteOverlayKnowledgeRepository, PostgresOverlayKnowledgeRepository
 from orchestrator.orchestrator import MarketingOrchestrator
 from services.customer_intelligence_service import CustomerAnalyzeRequest, CustomerAnalyzeResponse
 from services.growth_models import (
@@ -160,7 +160,12 @@ marketing_orchestrator = MarketingOrchestrator(
     task_engine=task_engine,
 )
 _root = Path(__file__).resolve().parent.parent
-knowledge_management_service = KnowledgeManagementService(_root, engine, SQLiteOverlayKnowledgeRepository(_root, Path(os.getenv("KNOWLEDGE_DB_PATH", os.getenv("AUTH_DB_PATH", str(Path(__file__).resolve().parent / "data" / "auth.sqlite3"))))))
+_knowledge_database_url = os.getenv("SUPABASE_DATABASE_URL")
+if _knowledge_database_url:
+    knowledge_repository = PostgresOverlayKnowledgeRepository(_root, _knowledge_database_url)
+else:
+    knowledge_repository = SQLiteOverlayKnowledgeRepository(_root, Path(os.getenv("KNOWLEDGE_DB_PATH", os.getenv("AUTH_DB_PATH", str(Path(__file__).resolve().parent / "data" / "auth.sqlite3")))))
+knowledge_management_service = KnowledgeManagementService(_root, engine, knowledge_repository)
 unified_request_pipeline = UnifiedRequestPipeline(marketing_orchestrator, task_engine=task_engine, knowledge_service=knowledge_management_service)
 customer_acquisition_workflow = CustomerAcquisitionWorkflow(marketing_orchestrator)
 market_analysis_workflow = MarketAnalysisWorkflow(marketing_orchestrator, "market_analysis", "/api/market/analyze", "market.analyze")
