@@ -105,3 +105,61 @@ class SQLiteOverlayKnowledgeRepository(KnowledgeRepository):
         with self._connect() as db:
             row = db.execute("SELECT updated_ns FROM knowledge_overlay WHERE path=?", (relative_path,)).fetchone()
         return str(row[0]) if row else self.seed.last_updated(relative_path)
+
+
+class PostgresOverlayKnowledgeRepository(SQLiteOverlayKnowledgeRepository):
+    """Supabase PostgreSQL overlay; one short-lived pooled connection per operation."""
+    def __init__(self, app_root: Path, database_url: str):
+        if not database_url.startswith(("postgresql://", "postgres://")):
+            raise ValueError("SUPABASE_DATABASE_URL must be a PostgreSQL connection URI")
+        self.seed = FileKnowledgeRepository(app_root)
+        self.database_url = database_url
+        # Fail fast rather than silently falling back to ephemeral local storage.
+        import psycopg
+        self._driver = psycopg
+
+    def _connect(self):
+        return self._driver.connect(self.database_url, sslmode="require", connect_timeout=10)
+
+    def list_paths(self):
+        paths = set(self.seed.list_paths())
+        with self._connect() as db:
+            for path, deleted in db.execute("SELECT path, deleted FROM public.marketing_knowledge_overlay"):
+                if deleted:
+                    paths.discard(path)
+                else:
+                    paths.add(path)
+        return sorted(paths)
+
+    def read_text(self, relative_path):
+        self._validate(relative_path)
+        with self._connect() as db:
+            row = db.execute("SELECT content, deleted FROM public.marketing_knowledge_overlay WHERE path=%s", (relative_path,)).fetchone()
+        if row:
+            if row[1]:
+                raise FileNotFoundError(relative_path)
+            return row[0]
+        return self.seed.read_text(relative_path)
+
+    def write_text(self, relative_path, content):
+        import time
+        self._validate(relative_path)
+        with self._connect() as db:
+            db.execute("INSERT INTO public.marketing_knowledge_overlay(path,content,updated_ns,deleted) VALUES(%s,%s,%s,false) ON CONFLICT(path) DO UPDATE SET content=excluded.content, updated_ns=excluded.updated_ns, deleted=false", (relative_path, content, time.time_ns()))
+        return relative_path
+
+    def delete(self, relative_path):
+        import time
+        self._validate(relative_path)
+        with self._connect() as db:
+            db.execute("INSERT INTO public.marketing_knowledge_overlay(path,content,updated_ns,deleted) VALUES(%s,NULL,%s,true) ON CONFLICT(path) DO UPDATE SET content=NULL, updated_ns=excluded.updated_ns, deleted=true", (relative_path, time.time_ns()))
+
+    def last_updated(self, relative_path):
+        self._validate(relative_path)
+        with self._connect() as db:
+            row = db.execute("SELECT updated_ns, deleted FROM public.marketing_knowledge_overlay WHERE path=%s", (relative_path,)).fetchone()
+        if row:
+            if row[1]:
+                raise FileNotFoundError(relative_path)
+            return str(row[0])
+        return self.seed.last_updated(relative_path)
