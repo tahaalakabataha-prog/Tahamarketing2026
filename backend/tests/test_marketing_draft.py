@@ -71,3 +71,18 @@ def test_overlay_rejects_traversal(tmp_path):
     repo = SQLiteOverlayKnowledgeRepository(tmp_path, tmp_path / "db.sqlite")
     with pytest.raises(ValueError):
         repo.write_text("knowledge/../../outside.md", "unsafe")
+
+
+def test_pipeline_reads_only_active_structured_knowledge():
+    from types import SimpleNamespace
+    from unified_workspace.pipeline import UnifiedRequestPipeline
+    import json
+    profile = {"terms": ["قلم"], "category": "معرفة مخصصة", "audience": "الشركات",
+               "angle": "زاوية", "visual": "صورة", "check": "تحقق", "channels": ["واتساب"]}
+    items = [SimpleNamespace(category="marketing-product", status="archived", body=json.dumps(profile)),
+             SimpleNamespace(category="marketing-product", status="active", body="invalid"),
+             SimpleNamespace(category="marketing-product", status="active", body=json.dumps(profile))]
+    service = SimpleNamespace(list_items=lambda: SimpleNamespace(items=items))
+    pipeline = UnifiedRequestPipeline(SimpleNamespace(), knowledge_service=service)
+    assert pipeline._marketing_profile("قلم معدني")["category"] == "معرفة مخصصة"
+    assert pipeline._marketing_profile("محفظة") is None
