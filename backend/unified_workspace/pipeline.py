@@ -4,6 +4,7 @@ from orchestrator.orchestrator import MarketingOrchestrator
 from task_engine import TaskEngine, default_task_registry
 from task_engine.planner import TaskPlanner
 from unified_workspace.marketing_draft import build_marketing_draft
+from unified_workspace.shop_knowledge import SHOP, classify_product
 from unified_workspace.models import UnifiedWorkspaceRequest, UnifiedWorkspaceResponse
 
 
@@ -21,6 +22,8 @@ class UnifiedRequestPipeline:
         )
 
     def run(self, payload: UnifiedWorkspaceRequest) -> UnifiedWorkspaceResponse:
+        if not payload.request_text.strip():
+            raise ValueError("Product is required")
         normalized_payload = self._normalize_payload(payload)
         orchestrated = self.orchestrator.execute(
             api_path="/api/workspace/unified-execute",
@@ -77,11 +80,11 @@ class UnifiedRequestPipeline:
         return {
             "objective": request_text,
             "request_text": request_text,
-            "customer_description": payload.customer_description or request_text,
+            "customer_description": payload.customer_description or classify_product(request_text)["audience"],
             "sector": payload.sector or self._infer_sector(request_text),
             "business_size": payload.business_size or "متوسط",
             "needs": payload.needs or self._infer_needs(request_text),
-            "business_context": payload.business_context or request_text,
+            "business_context": payload.business_context or f'{SHOP["name"]}، {SHOP["location"]}؛ الخدمات: {"، ".join(SHOP["services"])}؛ الأولوية: {SHOP["priority"]}',
             "current_offer": payload.current_offer or "غير محدد",
             "constraints": payload.constraints,
             "focus_area": "generate",
@@ -89,6 +92,8 @@ class UnifiedRequestPipeline:
 
     def _infer_sector(self, request_text: str) -> str:
         text = request_text.lower()
+        if any(token in text for token in ["قلم", "أقلام", "درع", "دروع", "طباعة", "ليزر", "هدية", "هدايا", "ميدالية", "كوب", "محفظة"]):
+            return "الطباعة والهدايا الدعائية"
         if any(token in text for token in ["مطعم", "كافيه", "كوفي"]):
             return "المطاعم والكافيهات"
         if any(token in text for token in ["شرك", "مؤسس"]):
