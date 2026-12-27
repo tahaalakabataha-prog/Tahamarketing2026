@@ -9,8 +9,9 @@ from unified_workspace.models import UnifiedWorkspaceRequest, UnifiedWorkspaceRe
 
 
 class UnifiedRequestPipeline:
-    def __init__(self, orchestrator: MarketingOrchestrator, task_engine: TaskEngine | None = None):
+    def __init__(self, orchestrator: MarketingOrchestrator, task_engine: TaskEngine | None = None, knowledge_service=None):
         self.orchestrator = orchestrator
+        self.knowledge_service = knowledge_service
         # Optional Task Engine observer. Fully internal: it never touches the
         # returned response — only records a Task ledger entry per run so the
         # future AI Runtime can consume V1 executions as Tasks. Default to a
@@ -37,7 +38,7 @@ class UnifiedRequestPipeline:
         growth_plan = self._build_growth_plan(service_results)
         next_steps = self._build_next_steps(service_results)
         response = UnifiedWorkspaceResponse(
-            marketing_draft=build_marketing_draft(payload.request_text, payload.customer_description),
+            marketing_draft=build_marketing_draft(payload.request_text, payload.customer_description, self._marketing_profile(payload.request_text)),
             request_text=payload.request_text,
             normalized_request=normalized_payload,
             pipeline={
@@ -74,6 +75,29 @@ class UnifiedRequestPipeline:
             pass
 
         return response
+
+    def _marketing_profile(self, product: str) -> dict | None:
+        import json
+        if not self.knowledge_service:
+            return None
+        for item in self.knowledge_service.list_items().items:
+            if item.category != "marketing-product" or item.status != "active":
+                continue
+            try:
+                data = json.loads(item.body)
+            except (ValueError, TypeError):
+                continue
+            terms = data.get("terms", []) if isinstance(data, dict) else []
+            if not isinstance(terms, list) or not any(isinstance(t, str) and t.strip() and t.strip() in product for t in terms):
+                continue
+            keys = ("category", "audience", "angle", "visual", "check")
+            if not all(isinstance(data.get(k), str) and data[k].strip() for k in keys):
+                continue
+            channels = data.get("channels")
+            if not isinstance(channels, list) or not channels or not all(isinstance(c, str) and c.strip() for c in channels):
+                continue
+            return {k: data[k] for k in (*keys, "channels")}
+        return None
 
     def _normalize_payload(self, payload: UnifiedWorkspaceRequest) -> Dict[str, Any]:
         request_text = payload.request_text.strip()
