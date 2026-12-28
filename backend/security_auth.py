@@ -14,6 +14,12 @@ def _database_path() -> Path:
 _ITERATIONS = 310_000
 
 def _connect():
+    if os.getenv("AUTH_STORAGE", "sqlite").lower() == "postgres":
+        from postgres_auth_storage import Connection
+        url = os.getenv("SUPABASE_DATABASE_URL", "")
+        if not url:
+            raise RuntimeError("SUPABASE_DATABASE_URL is required for PostgreSQL auth")
+        return Connection(url)
     db_path = _database_path()
     db_path.parent.mkdir(parents=True, exist_ok=True)
     db = sqlite3.connect(db_path, timeout=10)
