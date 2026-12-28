@@ -98,10 +98,13 @@ from executive_orchestrator import (
 
 app = FastAPI(title="Taha Marketing Brain Core Intelligence API")
 
-from security_auth import bootstrap_admin, require_team_auth, first_admin_status, setup_first_admin, login as auth_login, create_user, list_users, set_user_active, revoke_session
+from security_auth import migrate_local_auth_to_postgres, bootstrap_admin, require_team_auth, first_admin_status, setup_first_admin, login as auth_login, create_user, list_users, set_user_active, revoke_session
 
 @app.on_event("startup")
 def _initialize_authentication() -> None:
+    migrated = migrate_local_auth_to_postgres()
+    if migrated:
+        logging.getLogger(__name__).info("Migrated %d team accounts to durable storage", migrated)
     bootstrap_admin()
 
 app.middleware("http")(require_team_auth)
