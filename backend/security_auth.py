@@ -81,6 +81,38 @@ def setup_first_admin(username: str, password: str, code: str) -> dict[str, Any]
                    (username, "مدير النظام", digest, "admin", int(time.time())))
     return login(username, password)
 
+def migrate_local_auth_to_postgres() -> int:
+    """Copy local team users once; do not overwrite existing durable accounts."""
+    if os.getenv("AUTH_STORAGE", "sqlite").lower() != "postgres":
+        return 0
+    from postgres_auth_storage import Connection
+    url = os.getenv("SUPABASE_DATABASE_URL", "")
+    if not url:
+        raise RuntimeError("SUPABASE_DATABASE_URL is required")
+    path = _database_path()
+    with Connection(url) as target:
+        target.execute("BEGIN IMMEDIATE")
+        if target.execute("SELECT 1 FROM users LIMIT 1").fetchone():
+            return 0
+        if not path.is_file():
+            return 0
+        source = sqlite3.connect(path)
+        source.row_factory = sqlite3.Row
+        try:
+            if not source.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='users'").fetchone():
+                return 0
+            rows = source.execute("SELECT id,email,name,password_hash,role,active,created_at FROM users ORDER BY id").fetchall()
+        finally:
+            source.close()
+        for row in rows:
+            target.db.execute(
+                "INSERT INTO public.marketing_team_users(id,email,name,password_hash,role,active,created_at) VALUES(%s,%s,%s,%s,%s,%s,%s)",
+                (row["id"], row["email"], row["name"], row["password_hash"], row["role"], bool(row["active"]), row["created_at"]),
+            )
+        if rows:
+            target.db.execute("SELECT setval(pg_get_serial_sequence('public.marketing_team_users','id'), %s, true)", (max(row["id"] for row in rows),))
+        return len(rows)
+
 def bootstrap_admin() -> None:
     email, password = os.getenv("BOOTSTRAP_ADMIN_EMAIL", "").strip().lower(), os.getenv("BOOTSTRAP_ADMIN_PASSWORD", "")
     if not email and not password: return
@@ -132,8 +164,10 @@ def create_user(email: str, name: str, password: str, role: str = "marketer") ->
             cur = db.execute("INSERT INTO users(email,name,password_hash,role,active,created_at) VALUES(?,?,?,?,1,?)",
                 (email.strip().lower(), name.strip(), _hash_password(password), role, int(time.time())))
             return {"id": cur.lastrowid, "email": email.strip().lower(), "name": name.strip(), "role": role, "active": True}
-    except sqlite3.IntegrityError as exc:
-        raise HTTPException(status_code=409, detail="هذا البريد مسجل مسبقاً") from exc
+    except Exception as exc:
+        if isinstance(exc, sqlite3.IntegrityError) or getattr(exc, "sqlstate", None) == "23505":
+            raise HTTPException(status_code=409, detail="هذا البريد مسجل مسبقاً") from exc
+        raise
 
 def list_users() -> list[dict[str, Any]]:
     with _connect() as db:
