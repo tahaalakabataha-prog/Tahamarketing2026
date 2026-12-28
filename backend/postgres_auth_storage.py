@@ -39,6 +39,10 @@ class Connection:
             query = re.sub(r"\\b" + old + r"\\b", new, query)
         query = query.replace(" COLLATE NOCASE", "")
         query = query.replace("?", "%s")
+        query = query.replace("active=1", "active=true").replace("revoked=0", "revoked=false").replace("revoked=1", "revoked=true")
+        query = query.replace(",1,?)", ",true,?)").replace(",0)", ",false)")
+        if "SET active=" in query:
+            params = (bool(params[0]), *params[1:])
         insert_user = query.lstrip().startswith("INSERT INTO public.marketing_team_users")
         if insert_user:
             query += " RETURNING id"
