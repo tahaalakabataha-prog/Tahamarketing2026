@@ -70,6 +70,13 @@ class SQLiteOverlayKnowledgeRepository(KnowledgeRepository):
         if p.is_absolute() or ".." in p.parts or not path.startswith("knowledge/") or p.suffix != ".md":
             raise ValueError("Invalid knowledge path")
 
+    def insert_if_missing(self, path, content):
+        import time
+        self._validate(path)
+        with self._connect() as db:
+            cur = db.execute("INSERT INTO knowledge_overlay(path,content,updated_ns,deleted) VALUES(?,?,?,0) ON CONFLICT(path) DO NOTHING", (path,content,time.time_ns()))
+            return cur.rowcount == 1
+
     def move_text(self, source, target, content):
         """Atomically publish a renamed item and hide its old path."""
         import time
@@ -136,6 +143,13 @@ class PostgresOverlayKnowledgeRepository(SQLiteOverlayKnowledgeRepository):
 
     def _connect(self):
         return self._driver.connect(self.database_url, sslmode="require", connect_timeout=10)
+
+    def insert_if_missing(self, path, content):
+        import time
+        self._validate(path)
+        with self._connect() as db:
+            cur = db.execute("INSERT INTO public.marketing_knowledge_overlay(path,content,updated_ns,deleted) VALUES(%s,%s,%s,false) ON CONFLICT(path) DO NOTHING", (path,content,time.time_ns()))
+            return cur.rowcount == 1
 
     def move_text(self, source, target, content):
         """Commit both overlay changes in a single PostgreSQL transaction."""
