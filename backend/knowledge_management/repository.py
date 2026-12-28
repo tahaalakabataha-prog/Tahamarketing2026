@@ -70,6 +70,19 @@ class SQLiteOverlayKnowledgeRepository(KnowledgeRepository):
         if p.is_absolute() or ".." in p.parts or not path.startswith("knowledge/") or p.suffix != ".md":
             raise ValueError("Invalid knowledge path")
 
+    def move_text(self, source, target, content):
+        """Atomically publish a renamed item and hide its old path."""
+        import time
+        self._validate(source)
+        self._validate(target)
+        if source == target:
+            return self.write_text(target, content)
+        now = time.time_ns()
+        with self._connect() as db:
+            db.execute("INSERT INTO knowledge_overlay(path,content,updated_ns,deleted) VALUES(?,?,?,0) ON CONFLICT(path) DO UPDATE SET content=excluded.content, updated_ns=excluded.updated_ns, deleted=0", (target, content, now))
+            db.execute("INSERT INTO knowledge_overlay(path,content,updated_ns,deleted) VALUES(?,NULL,?,1) ON CONFLICT(path) DO UPDATE SET content=NULL, updated_ns=excluded.updated_ns, deleted=1", (source, now))
+        return target
+
     def list_paths(self):
         paths = set(self.seed.list_paths())
         with self._connect() as db:
@@ -103,8 +116,11 @@ class SQLiteOverlayKnowledgeRepository(KnowledgeRepository):
     def last_updated(self, relative_path):
         self._validate(relative_path)
         with self._connect() as db:
-            row = db.execute("SELECT updated_ns FROM knowledge_overlay WHERE path=?", (relative_path,)).fetchone()
-        return str(row[0]) if row else self.seed.last_updated(relative_path)
+            row = db.execute("SELECT updated_ns, deleted FROM knowledge_overlay WHERE path=?", (relative_path,)).fetchone()
+        if row:
+            if row[1]: raise FileNotFoundError(relative_path)
+            return str(row[0])
+        return self.seed.last_updated(relative_path)
 
 
 class PostgresOverlayKnowledgeRepository(SQLiteOverlayKnowledgeRepository):
@@ -120,6 +136,19 @@ class PostgresOverlayKnowledgeRepository(SQLiteOverlayKnowledgeRepository):
 
     def _connect(self):
         return self._driver.connect(self.database_url, sslmode="require", connect_timeout=10)
+
+    def move_text(self, source, target, content):
+        """Commit both overlay changes in a single PostgreSQL transaction."""
+        import time
+        self._validate(source)
+        self._validate(target)
+        if source == target:
+            return self.write_text(target, content)
+        now = time.time_ns()
+        with self._connect() as db:
+            db.execute("INSERT INTO public.marketing_knowledge_overlay(path,content,updated_ns,deleted) VALUES(%s,%s,%s,false) ON CONFLICT(path) DO UPDATE SET content=excluded.content, updated_ns=excluded.updated_ns, deleted=false", (target, content, now))
+            db.execute("INSERT INTO public.marketing_knowledge_overlay(path,content,updated_ns,deleted) VALUES(%s,NULL,%s,true) ON CONFLICT(path) DO UPDATE SET content=NULL, updated_ns=excluded.updated_ns, deleted=true", (source, now))
+        return target
 
     def list_paths(self):
         paths = set(self.seed.list_paths())
