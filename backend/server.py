@@ -170,6 +170,12 @@ else:
     knowledge_repository = SQLiteOverlayKnowledgeRepository(_root, Path(os.getenv("KNOWLEDGE_DB_PATH", os.getenv("AUTH_DB_PATH", str(Path(__file__).resolve().parent / "data" / "auth.sqlite3")))))
 knowledge_management_service = KnowledgeManagementService(_root, engine, knowledge_repository)
 
+@app.on_event("startup")
+def _seed_curated_business_knowledge() -> None:
+    from knowledge_management.business_seed import seed_business_knowledge
+    added = seed_business_knowledge(knowledge_repository)
+    _logger.warning("Curated business knowledge seed inserted %d records", added)
+
 
 # Process-local startup result; readiness also performs a fresh database read.
 _knowledge_probe_status = "not_configured" if not isinstance(knowledge_repository, PostgresOverlayKnowledgeRepository) else "pending"
