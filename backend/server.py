@@ -168,24 +168,39 @@ else:
 knowledge_management_service = KnowledgeManagementService(_root, engine, knowledge_repository)
 
 
+# Process-local startup result; readiness also performs a fresh database read.
+_knowledge_probe_status = "not_configured" if not isinstance(knowledge_repository, PostgresOverlayKnowledgeRepository) else "pending"
+
+
 @app.on_event("startup")
 def _verify_supabase_knowledge_storage() -> None:
-    """Exercise committed write/read/delete on separate connections without retaining probe data."""
+    """Verify committed write/read/delete on separate connections without retaining probe data."""
+    global _knowledge_probe_status
     if not isinstance(knowledge_repository, PostgresOverlayKnowledgeRepository):
         return
     import uuid
     probe = "knowledge/.health-probe-" + uuid.uuid4().hex + ".md"
     expected = "supabase-storage-probe"
+    failed = False
     try:
         knowledge_repository.write_text(probe, expected)
         if knowledge_repository.read_text(probe) != expected:
             raise RuntimeError("storage probe read mismatch")
-        with knowledge_repository._connect() as db:
-            db.execute("DELETE FROM public.marketing_knowledge_overlay WHERE path=%s", (probe,))
-        _logger.info("Supabase knowledge storage write/read/delete probe passed")
-    except Exception as exc:
-        # Do not log exception text: database driver errors may contain connection details.
-        _logger.error("Supabase knowledge storage probe failed (%s)", type(exc).__name__)
+    except Exception:
+        failed = True
+    finally:
+        try:
+            with knowledge_repository._connect() as db:
+                db.execute("DELETE FROM public.marketing_knowledge_overlay WHERE path=%s", (probe,))
+                if db.execute("SELECT 1 FROM public.marketing_knowledge_overlay WHERE path=%s", (probe,)).fetchone():
+                    failed = True
+        except Exception:
+            failed = True
+    _knowledge_probe_status = "failed" if failed else "passed"
+    if failed:
+        _logger.error("Supabase knowledge storage probe failed")
+    else:
+        _logger.warning("Supabase knowledge storage write/read/delete probe passed")
 
 unified_request_pipeline = UnifiedRequestPipeline(marketing_orchestrator, task_engine=task_engine, knowledge_service=knowledge_management_service)
 customer_acquisition_workflow = CustomerAcquisitionWorkflow(marketing_orchestrator)
@@ -256,6 +271,25 @@ def users_set_active(user_id: int, payload: dict, request: Request) -> dict:
 @app.get("/api/health")
 def health() -> dict:
     return {"status": "ok", "service": "core-intelligence-engine"}
+
+
+@app.get("/api/ready")
+def readiness() -> JSONResponse:
+    """Read-only operational readiness; never return database URLs or driver errors."""
+    storage = _knowledge_probe_status
+    if isinstance(knowledge_repository, PostgresOverlayKnowledgeRepository):
+        try:
+            with knowledge_repository._connect() as db:
+                db.execute("SELECT 1 FROM public.marketing_knowledge_overlay LIMIT 1")
+        except Exception:
+            storage = "failed"
+    ready = storage == "passed"
+    return JSONResponse(
+        status_code=200 if ready else 503,
+        content={"status": "ready" if ready else "not_ready",
+                 "knowledge_storage": "postgres" if isinstance(knowledge_repository, PostgresOverlayKnowledgeRepository) else "sqlite",
+                 "storage_probe": storage},
+    )
 
 
 @app.get("/api/core-intelligence/catalog")
