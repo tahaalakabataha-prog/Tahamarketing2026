@@ -29,6 +29,6 @@ def seed_business_knowledge(repository):
     added=0
     for path,content in records():
         if path not in existing:
-            repository.write_text(path,content)
-            added+=1
+            if repository.insert_if_missing(path,content):
+                added+=1
     return added
