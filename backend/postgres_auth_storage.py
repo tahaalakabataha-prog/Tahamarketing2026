@@ -36,7 +36,8 @@ class Connection:
             return Cursor(cur)
         for old, new in _TABLES.items():
             import re
-            query = re.sub(r"\\b" + old + r"\\b", new, query)
+            query = re.sub(r"\b" + old + r"\b", new, query)
+        query = query.replace("email=?", "lower(email)=lower(?)")
         query = query.replace(" COLLATE NOCASE", "")
         query = query.replace("?", "%s")
         query = query.replace("active=1", "active=true").replace("revoked=0", "revoked=false").replace("revoked=1", "revoked=true")
