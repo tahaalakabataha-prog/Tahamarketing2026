@@ -74,9 +74,16 @@ class KnowledgeManagementService:
         target_path = self._normalize_path(payload.path, payload.category)
         if target_path != current.path and target_path in self.repository.list_paths():
             raise ValueError("Knowledge path already exists")
-        self.repository.write_text(target_path, self._serialize_markdown(payload))
+        content = self._serialize_markdown(payload)
         if target_path != current.path:
-            self.repository.delete(current.path)
+            move = getattr(self.repository, "move_text", None)
+            if move is not None:
+                move(current.path, target_path, content)
+            else:
+                self.repository.write_text(target_path, content)
+                self.repository.delete(current.path)
+        else:
+            self.repository.write_text(target_path, content)
         self._refresh_dependencies()
         return self._item_by_path(target_path)
 
