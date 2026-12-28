@@ -102,3 +102,37 @@ def test_product_knowledge_prefers_specific_normalized_terms():
     assert pipeline._marketing_profile("قلم معدني فاخر")["category"] == "خاص"
     assert pipeline._marketing_profile("أقلام معدنية") is None
     assert pipeline._marketing_profile("مقلم") is None
+
+
+def test_atomic_overlay_rename_and_tombstone(tmp_path):
+    from knowledge_management.repository import SQLiteOverlayKnowledgeRepository
+    root = tmp_path / "app"
+    seed = root / "knowledge"
+    seed.mkdir(parents=True)
+    (seed / "old.md").write_text("seed", encoding="utf-8")
+    db = tmp_path / "overlay.sqlite"
+    repo = SQLiteOverlayKnowledgeRepository(root, db)
+    old, new = "knowledge/old.md", "knowledge/new.md"
+    repo.move_text(old, new, "edited")
+    reopened = SQLiteOverlayKnowledgeRepository(root, db)
+    assert old not in reopened.list_paths()
+    assert reopened.read_text(new) == "edited"
+    with pytest.raises(FileNotFoundError):
+        reopened.read_text(old)
+    with pytest.raises(FileNotFoundError):
+        reopened.last_updated(old)
+
+
+def test_failed_atomic_rename_rolls_back(tmp_path):
+    import sqlite3
+    from knowledge_management.repository import SQLiteOverlayKnowledgeRepository
+    repo = SQLiteOverlayKnowledgeRepository(tmp_path, tmp_path / "overlay.sqlite")
+    old, new = "knowledge/old.md", "knowledge/new.md"
+    repo.write_text(old, "original")
+    with repo._connect() as db:
+        db.execute("""CREATE TRIGGER fail_tombstone BEFORE INSERT ON knowledge_overlay
+                      WHEN NEW.deleted=1 BEGIN SELECT RAISE(ABORT, 'test'); END""")
+    with pytest.raises(sqlite3.IntegrityError):
+        repo.move_text(old, new, "edited")
+    assert repo.read_text(old) == "original"
+    assert new not in repo.list_paths()
