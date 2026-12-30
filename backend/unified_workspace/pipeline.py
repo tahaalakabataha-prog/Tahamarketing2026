@@ -107,7 +107,7 @@ class UnifiedRequestPipeline:
             keys = ("category", "audience", "angle", "visual", "check")
             if not all(isinstance(data.get(k), str) and data[k].strip() for k in keys):
                 continue
-            channels = data.get("channels")
+            channels = data.get("channels", ["واتساب الأعمال", "فيسبوك"])
             if not isinstance(channels, list) or not channels or not all(isinstance(c, str) and c.strip() for c in channels):
                 continue
             for term in terms:
