@@ -6,7 +6,7 @@ def _doc(path, title, category, body, tags):
 
 def _product(slug, title, terms, category, audience, angle, visual, check):
     path="knowledge/marketing-product/"+slug+".md"
-    body=json.dumps(dict(terms=terms,category=category,audience=audience,angle=angle,visual=visual,check=check),ensure_ascii=False,indent=2)
+    body=json.dumps(dict(terms=terms,category=category,audience=audience,angle=angle,visual=visual,check=check,channels=["واتساب الأعمال","فيسبوك"]),ensure_ascii=False,indent=2)
     return path,_doc(path,title,"marketing-product",body,["منتجات","تخصيص"])
 
 def records():
